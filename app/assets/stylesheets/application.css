@@ -2381,3 +2381,382 @@ a {
   border-color: #d4736a;
   box-shadow: 0 0 8px rgba(212, 115, 106, 0.4);
 }
+
+/* ---- モンスターカード（フィールド） ---- */
+
+.fcard {
+  flex-shrink: 0;
+  width: 100px;
+  height: 142px;
+  background: linear-gradient(160deg, #1e1a3a, #251f45);
+  border: 1px solid #2a2540;
+  border-radius: 5px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.12s;
+}
+
+.fcard:hover { transform: translateY(-3px); border-color: rgba(201, 184, 122, 0.35); }
+.fcard.attacked { opacity: 0.4; }
+
+.fcard-img {
+  width: 100%;
+  height: 90px;
+  background: linear-gradient(160deg, #1e1a3a, #2a2350);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.fcard-rune { font-family: 'Cinzel', serif; font-size: 32px; color: #3a3060; }
+
+.fcard-footer { padding: 6px 7px; background: #13112a; }
+
+.fcard-name {
+  font-family: 'Cinzel', serif;
+  font-size: 11px;
+  color: #c9b87a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 4px;
+}
+
+.fcard-stats { display: flex; gap: 4px; flex-wrap: wrap; }
+.fstat { font-size: 10px; font-family: 'Cinzel', serif; }
+.fstat.a  { color: #d4736a; }
+.fstat.de { color: #6a9fd4; }
+.fstat.hp { color: #c9b87a; }
+.fstat.d  { color: #6a9fd4; }
+
+/* ---- 空スロット ---- */
+
+.empty-slot {
+  flex-shrink: 0;
+  width: 100px;
+  height: 142px;
+  border: 1px dashed #2a2540;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  color: #2a2540;
+}
+
+/* ---- 魔法スロット ---- */
+
+.scard {
+  flex-shrink: 0;
+  width: 100px;
+  height: 88px;
+  border: 1px dashed #2a2540;
+  border-radius: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.scard:hover { border-color: rgba(122, 80, 192, 0.3); background: #1a1535; }
+.scard.filled { border-style: solid; border-color: #3a2a60; background: linear-gradient(160deg, #1a1535, #221845); }
+.scard-icon { font-size: 24px; color: #2a2050; }
+.scard.filled .scard-icon { color: #7a50c0; }
+.scard-label { font-family: 'Cinzel', serif; font-size: 9px; color: #3a2a60; text-align: center; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px; }
+.scard.filled .scard-label { color: #9a70e0; }
+.scard-plus { font-family: 'Cinzel', serif; font-size: 22px; color: #2a2050; }
+
+/* ---- 手札カード ---- */
+
+.hcard {
+  flex-shrink: 0;
+  width: 110px;
+  height: 158px;
+  background: linear-gradient(160deg, #1e1a3a, #251f45);
+  border: 1px solid #2a2540;
+  border-radius: 5px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s;
+}
+
+.hcard:hover { transform: translateY(-8px); border-color: rgba(201, 184, 122, 0.35); }
+.hcard.spell-card { border-color: #2a2050; }
+.hcard.spell-card:hover { border-color: rgba(122, 80, 192, 0.35); }
+
+.hcard-img {
+  width: 100%;
+  height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.hcard-img.monster { background: linear-gradient(160deg, #1e1a3a, #2a2350); }
+.hcard-img.spell   { background: linear-gradient(160deg, #12102a, #1a1535); }
+
+.hcard-rune { font-family: 'Cinzel', serif; font-size: 36px; color: #3a3060; }
+.hcard-rune.sp { color: #3a2a60; }
+
+.hcard-footer { padding: 6px 7px; flex: 1; }
+.hcard-footer.monster { background: #13112a; }
+.hcard-footer.spell   { background: #110f25; }
+
+.hcard-name {
+  font-family: 'Cinzel', serif;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 3px;
+}
+
+.hcard-name.m { color: #c9b87a; }
+.hcard-name.s { color: #9a70e0; }
+
+.hcard-type { font-size: 9px; color: #5a4090; font-family: 'Cinzel', serif; line-height: 1.4; }
+
+.hcard-stats { display: flex; gap: 5px; }
+.hstat { font-size: 10px; font-family: 'Cinzel', serif; }
+.hstat.a { color: #d4736a; }
+.hstat.d { color: #6a9fd4; }
+
+/* ---- 対象選択・選択済み ---- */
+
+.fcard.targetable {
+  border-color: #9a70e0;
+  box-shadow: 0 0 10px rgba(154, 112, 224, 0.5);
+}
+
+.fcard.selected-attacker {
+  border-color: #d4736a;
+  box-shadow: 0 0 10px rgba(212, 115, 106, 0.5);
+}
+
+/* ===== カード画像：どの画像も同じ枠サイズに統一 ===== */
+
+/* 画像を入れる枠（サイズ固定・はみ出しは隠す） */
+.card-img,
+.fcard-img,
+.hcard-img,
+.mini-card-img {
+  overflow: hidden;
+}
+
+/* マイカード一覧・トップページ（3:4の縦長で統一） */
+.card-img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  background: linear-gradient(160deg, #1e1a3a, #251f45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 枠いっぱいに敷き詰める（縦横比を保ったまま中央を切り抜き） */
+.card-img img,
+.fcard-img img,
+.hcard-img img,
+.mini-card-img img,
+.card-img-tag {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+/* ===== デッキ編集：2カラム（マスターデュエル風） ===== */
+
+.deck-editor {
+  display: flex;
+  gap: 16px;
+  padding: 0 20px 24px;
+  align-items: flex-start;
+}
+
+.deck-pane {
+  background: #13112a;
+  border: 1px solid #2a2540;
+  border-radius: 8px;
+  padding: 14px;
+}
+
+.deck-pane-main { flex: 1 1 0; min-width: 0; }
+.deck-pane-pool { flex: 1 1 0; min-width: 0; }
+
+.pane-title {
+  font-family: 'Cinzel', serif;
+  font-size: 12px;
+  letter-spacing: 0.25em;
+  color: #c9b87a;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #2a2540;
+}
+
+.pane-count {
+  font-size: 11px;
+  color: #6b6080;
+  letter-spacing: 0.1em;
+  margin-left: 6px;
+}
+
+.deck-section { margin-bottom: 16px; }
+
+.deck-section-title {
+  font-family: 'Cinzel', serif;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: #c9b87a;
+  margin-bottom: 8px;
+  padding-left: 8px;
+  border-left: 3px solid #c9b87a;
+}
+
+.deck-section-title.spell {
+  color: #9a70e0;
+  border-left-color: #9a70e0;
+}
+
+.deck-empty {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: #3a3060;
+  padding: 14px 0;
+}
+
+.deck-flash {
+  margin: 0 20px 12px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: #d4736a;
+  background: #1a0f0f;
+  border: 1px solid #3a2020;
+  border-radius: 4px;
+}
+
+/* 絞り込みタブ */
+.pool-filters { display: flex; gap: 8px; margin-bottom: 12px; }
+
+.pool-filter {
+  flex: 1;
+  padding: 7px;
+  font-family: 'Cinzel', serif;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  background: transparent;
+  color: #6b6080;
+  border: 1px solid #2a2540;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.pool-filter.active {
+  color: #c9b87a;
+  border-color: rgba(201, 184, 122, 0.4);
+  background: #1e1a3a;
+}
+
+/* デッキ編集画面のカードは読みやすいサイズに */
+.deck-editor .cards-grid {
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 10px;
+}
+
+.deck-editor .mini-card-img { height: 70px; }
+.deck-editor .mini-card-name { font-size: 10px; }
+.deck-editor .mini-card-sub { font-size: 9px; }
+
+.mini-card-button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid #2a2540;
+  background: #17152a;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+
+.mini-card-button:hover { border-color: rgba(201, 184, 122, 0.4); }
+
+/* スマホ・狭い画面は縦並び */
+@media (max-width: 800px) {
+  .deck-editor { flex-direction: column; }
+  .deck-pane-main, .deck-pane-pool { width: 100%; }
+}
+
+/* デッキ編集画面のカードは横4列で固定 */
+.deck-editor .cards-grid {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+/* 列数が固定なので、画像の高さも幅に合わせて自動で決める */
+.deck-editor .mini-card-img {
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+
+/* ===== デッキ一覧：横並びグリッド ===== */
+
+.decks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+
+.decks-grid .deck-card {
+  width: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 150px;
+}
+
+.deck-card-detail {
+  font-size: 11px;
+  color: #6b6080;
+  margin-bottom: 12px;
+}
+
+.deck-card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.deck-card-actions form { flex: 1; display: flex; }
+.deck-card-actions .card-edit-link,
+.deck-card-actions .card-delete-btn { flex: 1; width: 100%; }
+
+.new-deck-btn {
+  min-height: 150px;
+  border: 1px dashed #2a2540;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #6b6080;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.new-deck-btn:hover {
+  border-color: rgba(201, 184, 122, 0.35);
+  color: #c9b87a;
+}

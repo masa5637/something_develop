@@ -6,24 +6,30 @@
 
   <div class="section">
     <div class="section-title">マイデッキ</div>
-    <div class="cards-row">
 
+    <div class="decks-grid">
       <% @decks.each do |deck| %>
         <div class="deck-card">
           <div class="deck-card-name"><%= deck.name.presence || "名称未設定デッキ" %></div>
-          <div class="deck-card-count"><%= deck.total_count %>枚</div>
-          <div class="card-actions">
+          <div class="deck-card-count"><%= deck.total_count %> / 20枚</div>
+          <div class="deck-card-detail">
+            モンスター <%= deck.monster_count %> ／ 魔法 <%= deck.spell_count %>
+          </div>
+          <div class="deck-card-actions">
             <%= link_to "編集", edit_deck_path(deck), class: "card-edit-link" %>
-            <%= button_to "削除", deck, method: :delete, class: "card-delete-btn", form: { data: { turbo_confirm: "本当に削除しますか？" } } %>
+            <%= button_to "削除", deck_path(deck),
+                  method: :delete,
+                  class: "card-delete-btn",
+                  data: { turbo: false },
+                  form: { data: { turbo_confirm: "本当に削除しますか？" } } %>
           </div>
         </div>
       <% end %>
 
-      <%= link_to new_deck_path, class: "new-card-btn" do %>
+      <%= link_to new_deck_path, class: "new-deck-btn" do %>
         <div class="plus-icon">+</div>
         デッキを作成
       <% end %>
-
     </div>
   </div>
 </div>

@@ -1,3 +1,8 @@
+<% deck_cards    = @deck.cards.to_a %>
+<% deck_monsters = deck_cards.select(&:monster?).sort_by { |c| -c.tier } %>
+<% deck_spells   = deck_cards.select(&:spell?) %>
+<% pool          = @my_cards.to_a.sort_by { |c| [c.spell? ? 1 : 0, -(c.tier || 0)] } %>
+
 <div class="pg">
   <div class="topbar">
     <a href="/" class="topbar-logo">ARCANA</a>
@@ -11,81 +16,116 @@
   </div>
 
   <div class="deck-status">
-    <div class="deck-status-item">合計: <%= @deck.total_count %> / 20</div>
+    <div class="deck-status-item <%= @deck.total_count > 20 ? 'over' : '' %>">合計: <%= @deck.total_count %> / 20</div>
     <div class="deck-status-item <%= @deck.monster_count >= 5 ? 'ok' : 'warn' %>">モンスター: <%= @deck.monster_count %> / 5以上</div>
     <div class="deck-status-item <%= @deck.spell_count >= 5 ? 'ok' : 'warn' %>">魔法: <%= @deck.spell_count %> / 5以上</div>
     <div class="deck-status-item <%= @deck.tier_300_count > 2 ? 'over' : '' %>">300族: <%= @deck.tier_300_count %> / 2まで</div>
   </div>
 
-  <div class="section">
-    <div class="section-title">採用中のカード</div>
-    <div class="deck-list">
-      <% if @deck.cards.empty? %>
-        <div class="empty-deck-msg">まだカードがありません</div>
-      <% end %>
-      <% @deck.cards.each do |card| %>
-        <div class="deck-mini-card mini-card" style="position:relative;">
-          <div class="mini-card-img">
-            <% if card.image.attached? %>
-              <%= image_tag card.image, class: "card-img-tag" %>
-            <% else %>
-              <span class="mini-card-rune">⬡</span>
-            <% end %>
-          </div>
-          <div class="mini-card-footer">
-            <div class="mini-card-name"><%= card.name %></div>
-          </div>
-          <%= button_to "×", remove_card_deck_path(@deck, card_id: card.id), method: :delete, class: "remove-x", form: { style: "display:inline;" } %>
+  <% if flash[:alert] %>
+    <div class="deck-flash"><%= flash[:alert] %></div>
+  <% end %>
+
+  <div class="deck-editor">
+
+    <!-- 左：デッキ -->
+    <div class="deck-pane deck-pane-main">
+      <div class="pane-title">
+        デッキ <span class="pane-count"><%= @deck.total_count %> / 20</span>
+      </div>
+
+      <div class="deck-section">
+        <div class="deck-section-title">
+          モンスター <span class="pane-count"><%= deck_monsters.size %></span>
         </div>
-      <% end %>
+        <div class="cards-grid">
+          <% deck_monsters.each do |card| %>
+            <%= button_to remove_card_deck_path(@deck, card_id: card.id),
+                  method: :delete,
+                  data: { turbo: false },
+                  title: "タップでデッキから外す",
+                  class: "mini-card mini-card-button" do %>
+              <%= render "decks/mini_card", card: card %>
+            <% end %>
+          <% end %>
+          <% if deck_monsters.empty? %>
+            <div class="deck-empty">モンスターがいません</div>
+          <% end %>
+        </div>
+      </div>
+
+      <div class="deck-section">
+        <div class="deck-section-title spell">
+          魔法 <span class="pane-count"><%= deck_spells.size %></span>
+        </div>
+        <div class="cards-grid">
+          <% deck_spells.each do |card| %>
+            <%= button_to remove_card_deck_path(@deck, card_id: card.id),
+                  method: :delete,
+                  data: { turbo: false },
+                  title: "#{card.effect_description}（タップでデッキから外す）",
+                  class: "mini-card mini-card-button" do %>
+              <%= render "decks/mini_card", card: card %>
+            <% end %>
+          <% end %>
+          <% if deck_spells.empty? %>
+            <div class="deck-empty">魔法がありません</div>
+          <% end %>
+        </div>
+      </div>
     </div>
-  </div>
 
-  <div class="section">
-  <div class="section-title">手持ちカード（タップで追加）</div>
-  <div class="cards-grid">
-    <% @my_cards.each do |card| %>
-      <% in_deck = @deck_card_ids.include?(card.id) %>
+    <!-- 右：所持カード -->
+    <div class="deck-pane deck-pane-pool">
+      <div class="pane-title">
+        所持カード <span class="pane-count"><%= pool.size %></span>
+      </div>
 
-      <% if in_deck %>
-        <div class="mini-card in-deck">
-          <div class="mini-card-img">
-            <% if card.image.attached? %>
-              <%= image_tag card.image, class: "card-img-tag" %>
+      <div class="pool-filters">
+        <button type="button" class="pool-filter active" data-type="all">すべて</button>
+        <button type="button" class="pool-filter" data-type="monster">モンスター</button>
+        <button type="button" class="pool-filter" data-type="spell">魔法</button>
+      </div>
+
+      <div class="cards-grid">
+        <% pool.each do |card| %>
+          <% in_deck = @deck_card_ids.include?(card.id) %>
+          <div class="pool-item" data-type="<%= card.card_type %>">
+            <% if in_deck %>
+              <div class="mini-card in-deck" title="デッキに入っています">
+                <%= render "decks/mini_card", card: card %>
+                <div class="in-deck-badge">デッキ内</div>
+              </div>
             <% else %>
-              <span class="mini-card-rune">⬡</span>
-            <% end %>
-          </div>
-          <div class="mini-card-footer">
-            <div class="mini-card-name"><%= card.name %></div>
-            <% if card.monster? %>
-              <span class="mini-card-sub"><%= card.tier %>族 A<%= card.attack %>/D<%= card.defense %></span>
-            <% else %>
-              <span class="mini-card-sub sp">魔法</span>
-            <% end %>
-          </div>
-          <div class="in-deck-badge">採用中</div>
-        </div>
-      <% else %>
-        <%= button_to add_card_deck_path(@deck, card_id: card.id), method: :post, class: "mini-card mini-card-button" do %>
-          <div class="mini-card-img">
-            <% if card.image.attached? %>
-              <%= image_tag card.image, class: "card-img-tag" %>
-            <% else %>
-              <span class="mini-card-rune">⬡</span>
-            <% end %>
-          </div>
-          <div class="mini-card-footer">
-            <div class="mini-card-name"><%= card.name %></div>
-            <% if card.monster? %>
-              <span class="mini-card-sub"><%= card.tier %>族 A<%= card.attack %>/D<%= card.defense %></span>
-            <% else %>
-              <span class="mini-card-sub sp">魔法</span>
+              <%= button_to add_card_deck_path(@deck, card_id: card.id),
+                    method: :post,
+                    data: { turbo: false },
+                    title: card.spell? ? "#{card.effect_description}（タップでデッキに追加）" : "タップでデッキに追加",
+                    class: "mini-card mini-card-button" do %>
+                <%= render "decks/mini_card", card: card %>
+              <% end %>
             <% end %>
           </div>
         <% end %>
-      <% end %>
+        <% if pool.empty? %>
+          <div class="deck-empty">カードがありません。先にカードを作成してください。</div>
+        <% end %>
+      </div>
+    </div>
 
-    <% end %>
   </div>
 </div>
+
+<script>
+  document.querySelectorAll('.pool-filter').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var type = btn.dataset.type;
+      document.querySelectorAll('.pool-filter').forEach(function (b) {
+        b.classList.toggle('active', b === btn);
+      });
+      document.querySelectorAll('.pool-item').forEach(function (el) {
+        el.style.display = (type === 'all' || el.dataset.type === type) ? '' : 'none';
+      });
+    });
+  });
+</script>

@@ -1,8 +1,8 @@
 class Game < ApplicationRecord
   belongs_to :user
 
-  PLAYER_START_HP = 1500
-  CPU_START_HP = 1500
+  PLAYER_START_HP = 2000
+  CPU_START_HP = 2000
   HAND_SIZE = 5
   SINGLE_TARGET_EFFECTS = %w[enemy_monster self_monster].freeze
 
@@ -68,13 +68,17 @@ class Game < ApplicationRecord
 
   def player_field_monsters
     state["player_field"].map.with_index do |f, i|
-      { index: i, card: Card.find(f["card_id"]), current_hp: f["current_hp"], attacked: f["attacked"] }
+      card = Card.find(f["card_id"])
+      { index: i, card: card, current_hp: f["current_hp"], attacked: f["attacked"],
+        atk: card.attack + f["atk_bonus"].to_i }
     end
   end
 
   def cpu_field_monsters
     state["cpu_field"].map.with_index do |f, i|
-      { index: i, card: Card.find(f["card_id"]), current_hp: f["current_hp"], attacked: f["attacked"] }
+      card = Card.find(f["card_id"])
+      { index: i, card: card, current_hp: f["current_hp"], attacked: f["attacked"],
+        atk: card.attack + f["atk_bonus"].to_i }
     end
   end
 
@@ -95,12 +99,11 @@ class Game < ApplicationRecord
     return unless state["player_hand"].include?(card_id)
 
     if card.monster?
-      state["player_field"] << { "card_id" => card.id, "current_hp" => card.tier, "attacked" => false }
+      state["player_field"] << { "card_id" => card.id, "current_hp" => card.tier, "attacked" => false, "atk_bonus" => 0 }
       add_log("#{card.name}を召喚した！")
       state["player_hand"].delete(card_id)
       save!
     else
-      # 魔法は select_spell 経由で発動するのでここでは何もしない
       select_spell(card_id)
     end
   end
@@ -112,7 +115,6 @@ class Game < ApplicationRecord
     return if attacker.nil? || attacker["attacked"]
 
     if state["cpu_field"].empty?
-    # 相手フィールドが空なら対象選択不要で即直接攻撃
       attack(attacker_index)
     else
       state["pending_attacker_index"] = attacker_index
@@ -144,16 +146,17 @@ class Game < ApplicationRecord
     return if attacker.nil? || attacker["attacked"]
 
     attacker_card = Card.find(attacker["card_id"])
+    power = [attacker_card.attack + attacker["atk_bonus"].to_i, 0].max
 
     if state["cpu_field"].empty?
-      state["cpu_hp"] -= attacker_card.attack
-      add_log("#{attacker_card.name}が直接攻撃！ #{attacker_card.attack}ダメージ！")
+      state["cpu_hp"] -= power
+      add_log("#{attacker_card.name}が直接攻撃！ #{power}ダメージ！")
     else
       target = state["cpu_field"][target_index]
       return if target.nil?
       target_card = Card.find(target["card_id"])
 
-      damage = [attacker_card.attack - target_card.defense, 0].max
+      damage = [power - target_card.defense, 0].max
       target["current_hp"] -= damage
       add_log("#{attacker_card.name}が#{target_card.name}を攻撃！ #{damage}ダメージ！")
 
@@ -170,10 +173,11 @@ class Game < ApplicationRecord
 
   def end_turn
     return unless turn == "player"
+    state["pending_spell_id"] = nil
+    state["pending_attacker_index"] = nil
     state["turn"] = "cpu"
     state["turn_count"] += 1
     save!
-    draw_card("cpu")
     cpu_take_turn
   end
 
@@ -186,6 +190,12 @@ class Game < ApplicationRecord
     return unless state["player_hand"].include?(card_id)
 
     if SINGLE_TARGET_EFFECTS.include?(card.effect_target)
+      field = card.effect_target == "enemy_monster" ? "cpu_field" : "player_field"
+      if state[field].empty?
+        add_log("対象にできるモンスターがいません")
+        save!
+        return
+      end
       state["pending_spell_id"] = card_id
       save!
     else
@@ -230,30 +240,34 @@ class Game < ApplicationRecord
     monster_id = state["cpu_hand"].find { |id| Card.find(id).monster? }
     if monster_id
       card = Card.find(monster_id)
-      state["cpu_field"] << { "card_id" => card.id, "current_hp" => card.tier, "attacked" => false }
+      state["cpu_field"] << { "card_id" => card.id, "current_hp" => card.tier, "attacked" => false, "atk_bonus" => 0 }
       state["cpu_hand"].delete(monster_id)
       add_log("相手が#{card.name}を召喚した！")
     end
 
-    state["cpu_field"].each do |attacker|
-      next if attacker["attacked"]
-      attacker_card = Card.find(attacker["card_id"])
+    # 先攻1ターン目は攻撃できない
+    unless state["turn_count"] == 1
+      state["cpu_field"].each do |attacker|
+        next if attacker["attacked"]
+        attacker_card = Card.find(attacker["card_id"])
+        power = [attacker_card.attack + attacker["atk_bonus"].to_i, 0].max
 
-      if state["player_field"].empty?
-        state["player_hp"] -= attacker_card.attack
-        add_log("相手の#{attacker_card.name}が直接攻撃！ #{attacker_card.attack}ダメージ！")
-      else
-        target = state["player_field"].first
-        target_card = Card.find(target["card_id"])
-        damage = [attacker_card.attack - target_card.defense, 0].max
-        target["current_hp"] -= damage
-        add_log("相手の#{attacker_card.name}が#{target_card.name}を攻撃！ #{damage}ダメージ！")
-        if target["current_hp"] <= 0
-          add_log("#{target_card.name}は破壊された！")
-          state["player_field"].shift
+        if state["player_field"].empty?
+          state["player_hp"] -= power
+          add_log("相手の#{attacker_card.name}が直接攻撃！ #{power}ダメージ！")
+        else
+          target = state["player_field"].first
+          target_card = Card.find(target["card_id"])
+          damage = [power - target_card.defense, 0].max
+          target["current_hp"] -= damage
+          add_log("相手の#{attacker_card.name}が#{target_card.name}を攻撃！ #{damage}ダメージ！")
+          if target["current_hp"] <= 0
+            add_log("#{target_card.name}は破壊された！")
+            state["player_field"].shift
+          end
         end
+        attacker["attacked"] = true
       end
-      attacker["attacked"] = true
     end
 
     state["player_field"].each { |f| f["attacked"] = false }
@@ -268,45 +282,62 @@ class Game < ApplicationRecord
   private
 
   def apply_spell(card, attacker:, target_index: nil)
+    own = attacker == "player" ? "player" : "cpu"
+    foe = attacker == "player" ? "cpu" : "player"
+    value = card.effect_value.to_i
+
     case card.effect_target
     when "enemy_monster"
-      field = attacker == "player" ? "cpu_field" : "player_field"
-      target = state[field][target_index]
-      if target
-        target_card = Card.find(target["card_id"])
-        if card.effect_action == "destroy"
-          add_log("#{target_card.name}は破壊された！")
-          state[field].delete_at(target_index)
-        elsif card.effect_action == "damage"
-          target["current_hp"] -= card.effect_value
-          if target["current_hp"] <= 0
-            add_log("#{target_card.name}は破壊された！")
-            state[field].delete_at(target_index)
-          end
-        end
-      end
+      apply_to_monster(card, "#{foe}_field", target_index, value)
     when "self_monster"
-      field = attacker == "player" ? "player_field" : "cpu_field"
-      target = state[field][target_index]
-      if target
-        target_card = Card.find(target["card_id"])
-        case card.effect_action
-        when "heal"
-          target["current_hp"] += card.effect_value
-        when "atk_up", "atk_down"
-          # 簡易実装：永続強化は今後拡張
-        end
-      end
+      apply_to_monster(card, "#{own}_field", target_index, value)
     when "enemy_all_monster"
-      field = attacker == "player" ? "cpu_field" : "player_field"
-      state[field].each { |t| t["current_hp"] -= card.effect_value.to_i }
-      state[field].reject! { |t| t["current_hp"] <= 0 }
+      (state["#{foe}_field"].size - 1).downto(0) do |i|
+        apply_to_monster(card, "#{foe}_field", i, value)
+      end
     when "enemy_player"
-      hp_key = attacker == "player" ? "cpu_hp" : "player_hp"
-      state[hp_key] -= card.effect_value
+      apply_to_player(card, "#{foe}_hp", value)
     when "self_player"
-      hp_key = attacker == "player" ? "player_hp" : "cpu_hp"
-      state[hp_key] += card.effect_value
+      apply_to_player(card, "#{own}_hp", value)
+    end
+  end
+
+  def apply_to_monster(card, field, index, value)
+    target = state[field][index]
+    return if target.nil?
+    target_card = Card.find(target["card_id"])
+
+    case card.effect_action
+    when "destroy"
+      state[field].delete_at(index)
+      add_log("#{target_card.name}は破壊された！")
+    when "damage"
+      target["current_hp"] -= value
+      add_log("#{target_card.name}に#{value}ダメージ！")
+      if target["current_hp"] <= 0
+        state[field].delete_at(index)
+        add_log("#{target_card.name}は破壊された！")
+      end
+    when "heal"
+      target["current_hp"] = [target["current_hp"] + value, target_card.tier].min
+      add_log("#{target_card.name}のHPが#{value}回復！")
+    when "atk_up"
+      target["atk_bonus"] = target["atk_bonus"].to_i + value
+      add_log("#{target_card.name}のATKが#{value}上がった！")
+    when "atk_down"
+      target["atk_bonus"] = target["atk_bonus"].to_i - value
+      add_log("#{target_card.name}のATKが#{value}下がった！")
+    end
+  end
+
+  def apply_to_player(card, hp_key, value)
+    case card.effect_action
+    when "damage"
+      state[hp_key] -= value
+      add_log("#{value}ダメージ！")
+    when "heal"
+      state[hp_key] = [state[hp_key] + value, PLAYER_START_HP].min
+      add_log("HPが#{value}回復！")
     end
   end
 
