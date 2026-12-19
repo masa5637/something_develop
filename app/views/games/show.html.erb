@@ -1,3 +1,5 @@
+<% ev = @game.last_event %>
+
 <div class="pg">
   <div class="topbar">
     <a href="/" class="topbar-logo">ARCANA</a>
@@ -36,6 +38,8 @@
           <% @game.cpu_field_monsters.each do |m| %>
             <% spell_targetable = @game.pending_spell && @game.pending_spell.effect_target == "enemy_monster" %>
             <% attack_targetable = @game.pending_attacker %>
+            <% acting = ev && %w[attack direct].include?(ev["type"]) && ev["index"] == m[:index] %>
+            <% summoned = ev && ev["type"] == "summon" && ev["index"] == m[:index] %>
 
             <% if spell_targetable %>
               <%= button_to confirm_spell_target_game_path(@game, target_index: m[:index]),
@@ -84,7 +88,18 @@
                 </div>
               <% end %>
             <% else %>
-              <div class="fcard">
+              <%# 通常時：クリックでカード詳細を開く %>
+              <div class="fcard <%= 'acting' if acting %> <%= 'summoned' if summoned %>"
+                   data-detail
+                   data-name="<%= m[:card].name %>"
+                   data-image="<%= m[:card].image.attached? ? url_for(m[:card].image) : '' %>"
+                   data-tier="<%= m[:card].tier %>"
+                   data-atk="<%= m[:atk] %>"
+                   data-base-atk="<%= m[:card].attack %>"
+                   data-def="<%= m[:card].defense %>"
+                   data-hp="<%= m[:current_hp] %>"
+                   data-max-hp="<%= m[:card].tier %>"
+                   data-cost="<%= m[:card].cost %>">
                 <div class="fcard-img">
                   <% if m[:card].image.attached? %>
                     <%= image_tag m[:card].image, class: "card-img-tag" %>
@@ -136,7 +151,12 @@
               form: { style: "display:inline-block; margin-left:8px;" } %>
       </div>
     <% else %>
-      <div class="log-strip"><%= @game.log.last %></div>
+      <% recent_logs = @game.log.last(3) %>
+      <div class="log-strip log-multi">
+        <% recent_logs.each_with_index do |line, i| %>
+          <div class="log-line <%= 'latest' if i == recent_logs.size - 1 %>"><%= line %></div>
+        <% end %>
+      </div>
     <% end %>
 
     <div class="field-col">
@@ -146,6 +166,7 @@
           <% @game.player_field_monsters.each do |m| %>
             <% self_targetable = @game.pending_spell && @game.pending_spell.effect_target == "self_monster" %>
             <% is_pending_attacker = @game.state["pending_attacker_index"] == m[:index] %>
+            <% hit = ev && ev["type"] == "attack" && ev["target"] == m[:index] %>
 
             <% if self_targetable %>
               <%= button_to confirm_spell_target_game_path(@game, target_index: m[:index]),
@@ -176,7 +197,7 @@
                     data: { turbo: false },
                     disabled: m[:attacked] || @game.turn != "player" || @game.finished? || @game.pending_spell,
                     class: "fcard-button" do %>
-                <div class="fcard <%= 'attacked' if m[:attacked] %> <%= 'selected-attacker' if is_pending_attacker %>">
+                <div class="fcard <%= 'attacked' if m[:attacked] %> <%= 'selected-attacker' if is_pending_attacker %> <%= 'hit' if hit %>">
                   <div class="fcard-img">
                     <% if m[:card].image.attached? %>
                       <%= image_tag m[:card].image, class: "card-img-tag" %>
@@ -204,7 +225,7 @@
       </div>
     </div>
 
-    <div class="player-strip">
+    <div class="player-strip <%= 'hp-hit' if ev && ev['type'] == 'direct' %>">
       <div class="avatar">P1</div>
       <div class="player-meta">
         <div class="pname">あなた</div>
@@ -268,6 +289,115 @@
       </div>
       <%= link_to "ロビーに戻る", lobby_index_path, class: "btn-main game-over-btn" %>
     </div>
+  <% end %>
+
+  <%# ---- カード詳細ウィンドウ（相手フィールドのモンスターをクリックで表示） ---- %>
+  <div class="detail-modal" id="detail-modal" hidden>
+    <div class="detail-backdrop" data-close></div>
+    <div class="detail-panel" role="dialog" aria-modal="true">
+      <button type="button" class="detail-close" data-close aria-label="閉じる">×</button>
+      <div class="detail-img" id="detail-img"></div>
+      <div class="detail-body">
+        <div class="detail-name" id="detail-name"></div>
+        <div class="detail-type" id="detail-type"></div>
+        <div class="detail-stats">
+          <div class="detail-stat">
+            <span class="detail-label">ATK</span>
+            <span class="detail-val atk" id="detail-atk"></span>
+          </div>
+          <div class="detail-stat">
+            <span class="detail-label">DEF</span>
+            <span class="detail-val def" id="detail-def"></span>
+          </div>
+          <div class="detail-stat">
+            <span class="detail-label">HP</span>
+            <span class="detail-val hp" id="detail-hp"></span>
+          </div>
+          <div class="detail-stat">
+            <span class="detail-label">COST</span>
+            <span class="detail-val cost" id="detail-cost"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var modal = document.getElementById("detail-modal");
+
+      function openDetail(el) {
+        var d = el.dataset;
+
+        var imgBox = document.getElementById("detail-img");
+        imgBox.innerHTML = "";
+        if (d.image) {
+          var img = document.createElement("img");
+          img.src = d.image;
+          img.alt = d.name;
+          imgBox.appendChild(img);
+        } else {
+          var rune = document.createElement("span");
+          rune.className = "detail-rune";
+          rune.textContent = "⬡";
+          imgBox.appendChild(rune);
+        }
+
+        var bonus = Number(d.atk) - Number(d.baseAtk);
+        var atkText = d.atk;
+        if (bonus !== 0) {
+          atkText += " (" + (bonus > 0 ? "+" : "") + bonus + ")";
+        }
+
+        document.getElementById("detail-name").textContent = d.name;
+        document.getElementById("detail-type").textContent = "モンスター ・ " + d.tier + "族";
+        document.getElementById("detail-atk").textContent = atkText;
+        document.getElementById("detail-def").textContent = d.def;
+        document.getElementById("detail-hp").textContent = d.hp + " / " + d.maxHp;
+        document.getElementById("detail-cost").textContent = d.cost;
+
+        modal.hidden = false;
+      }
+
+      function closeDetail() {
+        modal.hidden = true;
+      }
+
+      document.addEventListener("click", function (e) {
+        var trigger = e.target.closest("[data-detail]");
+        if (trigger) {
+          openDetail(trigger);
+          return;
+        }
+        if (e.target.closest("[data-close]")) {
+          closeDetail();
+        }
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") closeDetail();
+      });
+    })();
+  </script>
+
+  <%# ---- 相手のターン中は、1.4秒ごとに次の行動へ自動で進める ---- %>
+  <%# カード詳細を開いている間は、閉じるまで進行を止める %>
+  <% if @game.turn == "cpu" && !@game.finished? %>
+    <%= button_to "次へ", cpu_step_game_path(@game),
+          method: :post,
+          form: { id: "cpu-step-form", data: { turbo: false }, style: "display:none;" } %>
+    <script>
+      function tryCpuStep() {
+        var modal = document.getElementById("detail-modal");
+        if (modal && !modal.hidden) {
+          setTimeout(tryCpuStep, 500);
+          return;
+        }
+        var form = document.getElementById("cpu-step-form");
+        if (form) form.submit();
+      }
+      setTimeout(tryCpuStep, 1400);
+    </script>
   <% end %>
 
 </div>

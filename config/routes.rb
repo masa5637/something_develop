@@ -44,6 +44,7 @@ Rails.application.routes.draw do
       post :select_attacker
       post :confirm_attack_target
       post :cancel_attack
+      post :cpu_step
     end
   end
 end

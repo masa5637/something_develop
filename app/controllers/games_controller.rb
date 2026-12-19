@@ -27,6 +27,11 @@ class GamesController < ApplicationController
     redirect_to game_path(@game)
   end
 
+  def cpu_step
+    @game.cpu_step
+    redirect_to game_path(@game)
+  end
+
   def select_spell
     @game.select_spell(params[:card_id].to_i)
     redirect_to game_path(@game)
