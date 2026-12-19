@@ -25,6 +25,7 @@
           </div>
           <div class="hp-num"><%= [@game.cpu_hp, 0].max %> / 2000</div>
         </div>
+        <%= render "games/cost", cost: @game.cpu_cost %>
       </div>
     </div>
 
@@ -52,7 +53,7 @@
                   <div class="fcard-footer">
                     <div class="fcard-name"><%= m[:card].name %></div>
                     <div class="fcard-stats">
-                      <span class="fstat a">A:<%= m[:card].attack %></span>
+                      <span class="fstat a">A:<%= m[:atk] %></span>
                       <span class="fstat de">D:<%= m[:card].defense %></span>
                       <span class="fstat hp">HP:<%= m[:current_hp] %></span>
                     </div>
@@ -75,7 +76,7 @@
                   <div class="fcard-footer">
                     <div class="fcard-name"><%= m[:card].name %></div>
                     <div class="fcard-stats">
-                      <span class="fstat a">A:<%= m[:card].attack %></span>
+                      <span class="fstat a">A:<%= m[:atk] %></span>
                       <span class="fstat de">D:<%= m[:card].defense %></span>
                       <span class="fstat hp">HP:<%= m[:current_hp] %></span>
                     </div>
@@ -94,7 +95,7 @@
                 <div class="fcard-footer">
                   <div class="fcard-name"><%= m[:card].name %></div>
                   <div class="fcard-stats">
-                    <span class="fstat a">A:<%= m[:card].attack %></span>
+                    <span class="fstat a">A:<%= m[:atk] %></span>
                     <span class="fstat de">D:<%= m[:card].defense %></span>
                     <span class="fstat hp">HP:<%= m[:current_hp] %></span>
                   </div>
@@ -162,7 +163,7 @@
                   <div class="fcard-footer">
                     <div class="fcard-name"><%= m[:card].name %></div>
                     <div class="fcard-stats">
-                      <span class="fstat a">A:<%= m[:card].attack %></span>
+                      <span class="fstat a">A:<%= m[:atk] %></span>
                       <span class="fstat de">D:<%= m[:card].defense %></span>
                       <span class="fstat hp">HP:<%= m[:current_hp] %></span>
                     </div>
@@ -186,7 +187,7 @@
                   <div class="fcard-footer">
                     <div class="fcard-name"><%= m[:card].name %></div>
                     <div class="fcard-stats">
-                      <span class="fstat a">A:<%= m[:card].attack %></span>
+                      <span class="fstat a">A:<%= m[:atk] %></span>
                       <span class="fstat de">D:<%= m[:card].defense %></span>
                       <span class="fstat hp">HP:<%= m[:current_hp] %></span>
                     </div>
@@ -214,6 +215,7 @@
           </div>
           <div class="hp-num"><%= [@game.player_hp, 0].max %> / 2000</div>
         </div>
+        <%= render "games/cost", cost: @game.player_cost %>
       </div>
     </div>
 
@@ -227,9 +229,10 @@
         <%= button_to path,
               method: :post,
               data: { turbo: false },
-              disabled: @game.turn != "player" || @game.finished? || @game.pending_spell || @game.pending_attacker,
+              disabled: @game.turn != "player" || @game.finished? || @game.pending_spell || @game.pending_attacker || !@game.can_afford?(card),
               class: "hcard-button" do %>
           <div class="hcard <%= 'spell-card' if card.spell? %>">
+            <div class="cost-badge"><%= card.cost %></div>
             <div class="hcard-img <%= card.monster? ? 'monster' : 'spell' %>">
               <% if card.image.attached? %>
                 <%= image_tag card.image, class: "card-img-tag" %>

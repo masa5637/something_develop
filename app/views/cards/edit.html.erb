@@ -7,9 +7,19 @@
     <div class="lobby-title">カードを編集</div>
 
     <%= form_with model: @card, local: true do |f| %>
+
+      <% if @card.errors.any? %>
+        <div class="error-messages">
+          <ul>
+            <% @card.errors.full_messages.each do |msg| %>
+              <li><%= msg %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+
       <div class="card-form">
 
-        <!-- カードタイプ選択 -->
         <div class="field">
           <label>カードタイプ</label>
           <div class="type-tabs">
@@ -41,7 +51,6 @@
           <%= f.file_field :image, accept: "image/*" %>
         </div>
 
-        <!-- モンスター専用フィールド -->
         <div id="monster-fields" style="<%= @card.monster? ? '' : 'display:none;' %>">
           <div class="field">
             <label>族（攻守合計）</label>
@@ -58,7 +67,6 @@
           <div class="stat-warning" id="stat-warning"></div>
         </div>
 
-        <!-- 魔法専用フィールド -->
         <div id="spell-fields" style="<%= @card.spell? ? '' : 'display:none;' %>">
           <div class="field">
             <label>対象</label>
@@ -69,10 +77,12 @@
             <%= f.select :effect_action, Card::EFFECT_ACTIONS.map { |k, v| [v, k] }, { include_blank: "選択してください" }, { id: "effect-action-select", onchange: "toggleValueField()" } %>
           </div>
           <div class="field" id="effect-value-field" style="<%= Card::ACTIONS_REQUIRE_VALUE.include?(@card.effect_action) ? '' : 'display:none;' %>">
-            <label>数値</label>
-            <%= f.number_field :effect_value, placeholder: "例: 30" %>
+            <label>数値（最大<%= Card::MAX_EFFECT_VALUE %>）</label>
+            <%= f.number_field :effect_value, placeholder: "例: 30", max: Card::MAX_EFFECT_VALUE %>
           </div>
         </div>
+
+        <div class="cost-preview">コスト: <strong id="cost-preview">-</strong> / <%= Card::MAX_COST %></div>
 
         <%= f.submit "更新する", class: "btn-main" %>
       </div>
@@ -84,16 +94,21 @@
 
 <script>
 var actionsRequireValue = ["damage", "heal", "atk_up", "atk_down"];
+var MONSTER_COSTS = { 100: 1, 150: 2, 200: 3, 300: 5 };
+var TARGET_COSTS = { enemy_monster: 1, enemy_all_monster: 2, self_monster: 0, enemy_player: 1, self_player: 0 };
+var ACTION_COSTS = { destroy: 3, damage: 1, heal: 1, atk_up: 1, atk_down: 1 };
 
 function toggleValueField() {
   var action = document.getElementById('effect-action-select').value;
   var field = document.getElementById('effect-value-field');
   field.style.display = actionsRequireValue.includes(action) ? 'block' : 'none';
+  updateCostPreview();
 }
 
 function toggleCardType(type) {
   document.getElementById('monster-fields').style.display = type === 'monster' ? 'block' : 'none';
   document.getElementById('spell-fields').style.display = type === 'spell' ? 'block' : 'none';
+  updateCostPreview();
 }
 
 function validateStats() {
@@ -104,11 +119,29 @@ function validateStats() {
   var warning = document.getElementById('stat-warning');
   if (sum !== tier) {
     warning.textContent = '現在の合計: ' + sum + ' / ' + tier + '族にしてください';
+    warning.classList.remove('warning-ok');
     warning.classList.add('warning-active');
   } else {
     warning.textContent = '✓ ' + tier + '族と一致しています';
     warning.classList.remove('warning-active');
     warning.classList.add('warning-ok');
   }
+  updateCostPreview();
 }
+
+function updateCostPreview() {
+  var type = document.querySelector('input[name="card[card_type]"]:checked').value;
+  var cost = 0;
+  if (type === 'monster') {
+    cost = MONSTER_COSTS[document.getElementById('tier-select').value] || 0;
+  } else {
+    var target = document.getElementById('card_effect_target').value;
+    var action = document.getElementById('effect-action-select').value;
+    cost = (TARGET_COSTS[target] || 0) + (ACTION_COSTS[action] || 0);
+  }
+  document.getElementById('cost-preview').textContent = cost;
+}
+
+document.getElementById('card_effect_target').addEventListener('change', updateCostPreview);
+updateCostPreview();
 </script>

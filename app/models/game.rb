@@ -4,6 +4,12 @@ class Game < ApplicationRecord
   PLAYER_START_HP = 2000
   CPU_START_HP = 2000
   HAND_SIZE = 5
+  FIELD_LIMIT = 5
+
+  # ---- コスト設定 ----
+  START_COST = 3          # 開始時のコスト
+  COST_REFUND_RATE = 0.5  # 破壊されたモンスターのコストの何割を持ち主に返すか（1.0で全額）
+
   SINGLE_TARGET_EFFECTS = %w[enemy_monster self_monster].freeze
 
   # ---- 対戦開始 ----
@@ -27,6 +33,8 @@ class Game < ApplicationRecord
         "turn_count" => 1,
         "player_hp" => PLAYER_START_HP,
         "cpu_hp" => CPU_START_HP,
+        "player_cost" => START_COST,
+        "cpu_cost" => START_COST,
         "player_deck" => player_deck_card_ids,
         "cpu_deck" => cpu_deck_ids,
         "player_hand" => player_hand_ids,
@@ -52,6 +60,18 @@ class Game < ApplicationRecord
 
   def cpu_hp
     state["cpu_hp"]
+  end
+
+  def player_cost
+    state["player_cost"].to_i
+  end
+
+  def cpu_cost
+    state["cpu_cost"].to_i
+  end
+
+  def can_afford?(card)
+    card.cost <= player_cost
   end
 
   def turn
@@ -99,8 +119,20 @@ class Game < ApplicationRecord
     return unless state["player_hand"].include?(card_id)
 
     if card.monster?
+      if state["player_field"].size >= FIELD_LIMIT
+        add_log("モンスターゾーンがいっぱいです")
+        save!
+        return
+      end
+      unless can_afford?(card)
+        add_log("コストが足りません（必要 #{card.cost} / 現在 #{player_cost}）")
+        save!
+        return
+      end
+
+      state["player_cost"] = player_cost - card.cost
       state["player_field"] << { "card_id" => card.id, "current_hp" => card.tier, "attacked" => false, "atk_bonus" => 0 }
-      add_log("#{card.name}を召喚した！")
+      add_log("#{card.name}を召喚した！（コスト#{card.cost}）")
       state["player_hand"].delete(card_id)
       save!
     else
@@ -163,6 +195,7 @@ class Game < ApplicationRecord
       if target["current_hp"] <= 0
         add_log("#{target_card.name}は破壊された！")
         state["cpu_field"].delete_at(target_index)
+        refund_cost("cpu", target_card)
       end
     end
 
@@ -189,6 +222,12 @@ class Game < ApplicationRecord
     return unless card.spell?
     return unless state["player_hand"].include?(card_id)
 
+    unless can_afford?(card)
+      add_log("コストが足りません（必要 #{card.cost} / 現在 #{player_cost}）")
+      save!
+      return
+    end
+
     if SINGLE_TARGET_EFFECTS.include?(card.effect_target)
       field = card.effect_target == "enemy_monster" ? "cpu_field" : "player_field"
       if state[field].empty?
@@ -199,8 +238,9 @@ class Game < ApplicationRecord
       state["pending_spell_id"] = card_id
       save!
     else
+      state["player_cost"] = player_cost - card.cost
       apply_spell(card, attacker: "player")
-      add_log("#{card.name}を発動した！")
+      add_log("#{card.name}を発動した！（コスト#{card.cost}）")
       state["player_hand"].delete(card_id)
       save!
       check_finish!
@@ -216,9 +256,11 @@ class Game < ApplicationRecord
     return unless state["pending_spell_id"]
     card_id = state["pending_spell_id"]
     card = Card.find(card_id)
+    return unless can_afford?(card)
 
+    state["player_cost"] = player_cost - card.cost
     apply_spell(card, attacker: "player", target_index: target_index)
-    add_log("#{card.name}を発動した！")
+    add_log("#{card.name}を発動した！（コスト#{card.cost}）")
 
     state["player_hand"].delete(card_id)
     state["pending_spell_id"] = nil
@@ -235,13 +277,20 @@ class Game < ApplicationRecord
   # start_for から呼べるように public のままにしておく
 
   def cpu_take_turn
+    # 自分のターン開始時にコスト+1（ゲーム最初のターンは除く）
+    gain_cost("cpu") unless state["turn_count"] == 1
     draw_card("cpu") unless state["turn_count"] == 1
 
-    monster_id = state["cpu_hand"].find { |id| Card.find(id).monster? }
-    if monster_id
-      card = Card.find(monster_id)
+    # 払えるモンスターを、コストの高い順に出していく
+    while state["cpu_field"].size < FIELD_LIMIT
+      candidates = state["cpu_hand"].map { |id| Card.find(id) }
+                                    .select { |c| c.monster? && c.cost <= cpu_cost }
+      card = candidates.max_by(&:cost)
+      break if card.nil?
+
+      state["cpu_cost"] = cpu_cost - card.cost
       state["cpu_field"] << { "card_id" => card.id, "current_hp" => card.tier, "attacked" => false, "atk_bonus" => 0 }
-      state["cpu_hand"].delete(monster_id)
+      state["cpu_hand"].delete(card.id)
       add_log("相手が#{card.name}を召喚した！")
     end
 
@@ -264,6 +313,7 @@ class Game < ApplicationRecord
           if target["current_hp"] <= 0
             add_log("#{target_card.name}は破壊された！")
             state["player_field"].shift
+            refund_cost("player", target_card)
           end
         end
         attacker["attacked"] = true
@@ -274,12 +324,32 @@ class Game < ApplicationRecord
     state["cpu_field"].each { |f| f["attacked"] = false }
     state["turn_count"] += 1
     state["turn"] = "player"
+    gain_cost("player")
     draw_card("player")
     save!
     check_finish!
   end
 
   private
+
+  # ---- コスト処理 ----
+
+  def gain_cost(owner)
+    key = "#{owner}_cost"
+    state[key] = [state[key].to_i + 1, Card::MAX_COST].min
+  end
+
+  # 破壊されたモンスターのコストを持ち主に返す
+  def refund_cost(owner, card)
+    amount = (card.cost * COST_REFUND_RATE).floor
+    return if amount <= 0
+
+    key = "#{owner}_cost"
+    state[key] = [state[key].to_i + amount, Card::MAX_COST].min
+    add_log("#{owner == 'player' ? 'あなた' : '相手'}のコストが#{amount}回復した")
+  end
+
+  # ---- 魔法の効果 ----
 
   def apply_spell(card, attacker:, target_index: nil)
     own = attacker == "player" ? "player" : "cpu"
@@ -306,17 +376,20 @@ class Game < ApplicationRecord
     target = state[field][index]
     return if target.nil?
     target_card = Card.find(target["card_id"])
+    owner = field.delete_suffix("_field")
 
     case card.effect_action
     when "destroy"
       state[field].delete_at(index)
       add_log("#{target_card.name}は破壊された！")
+      refund_cost(owner, target_card)
     when "damage"
       target["current_hp"] -= value
       add_log("#{target_card.name}に#{value}ダメージ！")
       if target["current_hp"] <= 0
         state[field].delete_at(index)
         add_log("#{target_card.name}は破壊された！")
+        refund_cost(owner, target_card)
       end
     when "heal"
       target["current_hp"] = [target["current_hp"] + value, target_card.tier].min

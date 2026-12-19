@@ -5,20 +5,45 @@ class Card < ApplicationRecord
 
   TIERS = [300, 200, 150, 100].freeze
 
+  # ---- コスト設定（ここを変えれば全体のバランスが変わる） ----
+  MAX_COST = 10
+  MAX_EFFECT_VALUE = 300
+
+  # モンスター：族ごとのコスト
+  MONSTER_COSTS = { 100 => 1, 150 => 2, 200 => 3, 300 => 5 }.freeze
+
   EFFECT_TARGETS = {
     "enemy_monster"     => "相手モンスター1体",
-    "enemy_all_monster"  => "相手モンスター全体",
-    "self_monster"       => "自分のモンスター1体",
-    "enemy_player"       => "相手プレイヤー（HP）",
-    "self_player"        => "自分のプレイヤー（HP）"
+    "enemy_all_monster" => "相手モンスター全体",
+    "self_monster"      => "自分のモンスター1体",
+    "enemy_player"      => "相手プレイヤー（HP）",
+    "self_player"       => "自分のプレイヤー（HP）"
+  }.freeze
+
+  # 魔法：対象のコスト
+  TARGET_COSTS = {
+    "enemy_monster"     => 1,
+    "enemy_all_monster" => 2,
+    "self_monster"      => 0,
+    "enemy_player"      => 1,
+    "self_player"       => 0
   }.freeze
 
   EFFECT_ACTIONS = {
-    "destroy"     => "破壊（即死）させる",
-    "damage"      => "ダメージを与える",
-    "heal"        => "HPを回復させる",
-    "atk_up"      => "ATKを上昇させる",
-    "atk_down"    => "ATKを下降させる"
+    "destroy"  => "破壊（即死）させる",
+    "damage"   => "ダメージを与える",
+    "heal"     => "HPを回復させる",
+    "atk_up"   => "ATKを上昇させる",
+    "atk_down" => "ATKを下降させる"
+  }.freeze
+
+  # 魔法：効果のコスト
+  ACTION_COSTS = {
+    "destroy"  => 3,
+    "damage"   => 1,
+    "heal"     => 1,
+    "atk_up"   => 1,
+    "atk_down" => 1
   }.freeze
 
   # 数値指定が必要な効果
@@ -36,7 +61,10 @@ class Card < ApplicationRecord
   with_options if: -> { card_type == "spell" } do
     validates :effect_target, inclusion: { in: EFFECT_TARGETS.keys }
     validates :effect_action, inclusion: { in: EFFECT_ACTIONS.keys }
-    validates :effect_value, presence: true, numericality: { only_integer: true, greater_than: 0 }, if: -> { ACTIONS_REQUIRE_VALUE.include?(effect_action) }
+    validates :effect_value,
+              presence: true,
+              numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: MAX_EFFECT_VALUE },
+              if: -> { ACTIONS_REQUIRE_VALUE.include?(effect_action) }
   end
 
   def monster?
@@ -45,6 +73,15 @@ class Card < ApplicationRecord
 
   def spell?
     card_type == "spell"
+  end
+
+  # 召喚・発動に必要なコスト
+  def cost
+    if monster?
+      MONSTER_COSTS.fetch(tier, 1)
+    else
+      TARGET_COSTS.fetch(effect_target, 0) + ACTION_COSTS.fetch(effect_action, 0)
+    end
   end
 
   def effect_description

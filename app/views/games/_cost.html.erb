@@ -1,0 +1,6 @@
+<div class="cost-row" title="コスト <%= cost %> / <%= Card::MAX_COST %>">
+  <% Card::MAX_COST.times do |i| %>
+    <span class="cost-pip <%= 'on' if i < cost %>"></span>
+  <% end %>
+  <span class="cost-num"><%= cost %> / <%= Card::MAX_COST %></span>
+</div>
