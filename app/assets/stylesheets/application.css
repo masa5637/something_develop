@@ -3344,3 +3344,11 @@ a {
   padding: 8px 4px;
   letter-spacing: 0.05em;
 }
+
+.count-row { display: flex; gap: 6px; margin-top: 4px; }
+.count-chip {
+  font-size: 13px; padding: 2px 8px; border-radius: 10px;
+  background: rgba(201,184,122,.15); border: 1px solid rgba(201,184,122,.4);
+  color: #e8dcae; white-space: nowrap;
+}
+.count-chip b { color: #fff; font-size: 15px; margin-left: 2px; }

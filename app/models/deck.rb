@@ -4,7 +4,7 @@ class Deck < ApplicationRecord
   has_many :deck_cards, dependent: :destroy
   has_many :cards, through: :deck_cards
 
-  MAX_CARDS = 20
+  MAX_CARDS = 25
   MIN_MONSTER = 5
   MIN_SPELL = 5
   MAX_TIER_300 = 2

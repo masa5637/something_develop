@@ -44,8 +44,8 @@ class DecksController < ApplicationController
     if @deck.cards.include?(card)
       redirect_to edit_deck_path(@deck), alert: "すでにデッキに入っています" and return
     end
-    if @deck.cards.count >= 20
-      redirect_to edit_deck_path(@deck), alert: "デッキは20枚までです" and return
+    if @deck.cards.count >= Deck::MAX_CARDS
+      redirect_to edit_deck_path(@deck), alert: "デッキは#{Deck::MAX_CARDS}枚までです" and return
     end
     if card.monster? && card.tier == 300 && @deck.cards.where(card_type: "monster", tier: 300).count >= 2
       redirect_to edit_deck_path(@deck), alert: "300族モンスターは2枚までです" and return

@@ -16,7 +16,7 @@
   </div>
 
   <div class="deck-status">
-    <div class="deck-status-item <%= @deck.total_count > 20 ? 'over' : '' %>">合計: <%= @deck.total_count %> / 20</div>
+    <div class="deck-status-item <%= @deck.total_count > Deck::MAX_CARDS ? 'over' : '' %>">合計: <%= @deck.total_count %> / <%= Deck::MAX_CARDS %></div>
     <div class="deck-status-item <%= @deck.monster_count >= 5 ? 'ok' : 'warn' %>">モンスター: <%= @deck.monster_count %> / 5以上</div>
     <div class="deck-status-item <%= @deck.spell_count >= 5 ? 'ok' : 'warn' %>">魔法: <%= @deck.spell_count %> / 5以上</div>
     <div class="deck-status-item <%= @deck.tier_300_count > 2 ? 'over' : '' %>">300族: <%= @deck.tier_300_count %> / 2まで</div>
@@ -31,7 +31,7 @@
     <!-- 左：デッキ -->
     <div class="deck-pane deck-pane-main">
       <div class="pane-title">
-        デッキ <span class="pane-count"><%= @deck.total_count %> / 20</span>
+        デッキ <span class="pane-count"><%= @deck.total_count %> / <%= Deck::MAX_CARDS %></span>
       </div>
 
       <div class="deck-section">

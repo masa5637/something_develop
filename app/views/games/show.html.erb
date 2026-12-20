@@ -313,4 +313,8 @@
     <%= render "games/poll", interval: 2000 %>
   <% end %>
 
+  <%= render "games/deck_counts", game: @game, side: @game.foe_of(@side) %>
+
+  <%= render "games/deck_counts", game: @game, side: @side %>
+
 </div>
