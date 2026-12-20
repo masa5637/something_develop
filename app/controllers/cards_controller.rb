@@ -32,7 +32,7 @@ class CardsController < ApplicationController
 
   def destroy
     @card.destroy
-    redirect_to cards_path, notice: "カードを削除しました"
+     redirect_back fallback_location: cards_path, notice: "カードを削除しました"
   end
 
   def set_card

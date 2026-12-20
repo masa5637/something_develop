@@ -5,49 +5,50 @@
   </div>
 
   <div class="section">
-    <div class="section-title">マイカード</div>
-    <div class="cards-row">
+    <div class="section-title">マイカード（<%= @cards.size %>枚）</div>
 
+    <div class="manage-grid">
       <% @cards.each do |card| %>
-        <div class="card">
-          <div class="card-img">
+        <div class="manage-card <%= 'spell' if card.spell? %>">
+          <div class="manage-img">
             <% if card.image.attached? %>
-              <%= image_tag card.image, class: "card-img-tag" %>
+              <%= image_tag card.image %>
             <% else %>
-              <span class="card-rune">⬡</span>
+              <span class="manage-rune"><%= card.monster? ? "⬡" : "✦" %></span>
             <% end %>
+            <div class="manage-cost"><%= card.cost %></div>
           </div>
-          <div class="card-body">
-            <div class="card-name"><%= card.name %></div>
+
+          <div class="manage-body">
+            <div class="manage-name"><%= card.name %></div>
 
             <% if card.monster? %>
-              <div class="card-stats">
-                <div class="stat">
-                  <span class="stat-label">ATK</span>
-                  <span class="stat-val atk"><%= card.attack %></span>
-                </div>
-                <div class="stat">
-                  <span class="stat-label">DEF</span>
-                  <span class="stat-val def"><%= card.defense %></span>
-                </div>
+              <div class="manage-meta">モンスター ・ <%= card.tier %>族</div>
+              <div class="manage-stats">
+                <span class="manage-stat atk">ATK <%= card.attack %></span>
+                <span class="manage-stat def">DEF <%= card.defense %></span>
               </div>
             <% else %>
-              <div class="card-spell-desc"><%= card.effect_description %></div>
+              <div class="manage-meta spell">魔法カード</div>
+              <div class="manage-desc"><%= card.effect_description %></div>
             <% end %>
 
-            <div class="card-actions">
-              <%= link_to "編集", edit_card_path(card), class: "card-edit-link" %>
-              <%= button_to "削除", card, method: :delete, class: "card-delete-btn", form: { data: { turbo_confirm: "本当に削除しますか？" } } %>
+            <div class="manage-actions">
+              <%= link_to "編集", edit_card_path(card), class: "manage-btn" %>
+              <%= button_to "削除", card_path(card),
+                    method: :delete,
+                    class: "manage-btn danger",
+                    data: { turbo: false },
+                    form: { onsubmit: "return confirm('「#{j card.name}」を削除しますか？');" } %>
             </div>
           </div>
         </div>
       <% end %>
 
-      <%= link_to new_card_path, class: "new-card-btn" do %>
+      <%= link_to new_card_path, class: "manage-add" do %>
         <div class="plus-icon">+</div>
         カードを追加
       <% end %>
-
     </div>
   </div>
 </div>

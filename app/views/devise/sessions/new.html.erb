@@ -12,13 +12,18 @@
       <%= form_for(resource, as: resource_name, url: session_path(resource_name)) do |f| %>
         <div class="field">
           <label>メールアドレス</label>
-          <%= f.email_field :email, placeholder: "your@email.com" %>
+          <%= f.email_field :email, placeholder: "your@email.com", autocomplete: "email" %>
         </div>
 
         <div class="field">
           <label>パスワード</label>
-          <%= f.password_field :password, placeholder: "••••••••" %>
+          <%= f.password_field :password, placeholder: "••••••••", autocomplete: "current-password" %>
         </div>
+
+        <label class="remember-row">
+          <%= f.check_box :remember_me, checked: true %>
+          ログイン状態を保持する
+        </label>
 
         <%= f.submit "ログイン", class: "btn-main" %>
       <% end %>
