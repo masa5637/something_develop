@@ -1,0 +1,21 @@
+<script>
+  (function () {
+    var url = "<%= poll_game_path(@game) %>";
+    var version = "<%= @game.updated_at.utc.iso8601(6) %>";
+
+    function check() {
+      // カード詳細を開いている間は更新しない
+      var modal = document.getElementById("detail-modal");
+      if (modal && !modal.hidden) return;
+
+      fetch(url, { headers: { "Accept": "application/json" }, credentials: "same-origin" })
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (data) {
+          if (data && data.version !== version) { location.reload(); }
+        })
+        .catch(function () {});
+    }
+
+    setInterval(check, <%= interval %>);
+  })();
+</script>

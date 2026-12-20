@@ -1,0 +1,31 @@
+<%# 使い方: render "games/field_card", m: m, extra: "acting", detail: true %>
+<% card = m[:card] %>
+<div class="fcard <%= local_assigns[:extra] %>"
+  <% if local_assigns[:detail] %>
+     data-detail
+     data-name="<%= card.name %>"
+     data-image="<%= card.image.attached? ? url_for(card.image) : '' %>"
+     data-tier="<%= card.tier %>"
+     data-atk="<%= m[:atk] %>"
+     data-base-atk="<%= card.attack %>"
+     data-def="<%= card.defense %>"
+     data-hp="<%= m[:current_hp] %>"
+     data-max-hp="<%= card.tier %>"
+     data-cost="<%= card.cost %>"
+  <% end %>>
+  <div class="fcard-img">
+    <% if card.image.attached? %>
+      <%= image_tag card.image, class: "card-img-tag" %>
+    <% else %>
+      <span class="fcard-rune">⬡</span>
+    <% end %>
+  </div>
+  <div class="fcard-footer">
+    <div class="fcard-name"><%= card.name %></div>
+    <div class="fcard-stats">
+      <span class="fstat a">A:<%= m[:atk] %></span>
+      <span class="fstat de">D:<%= card.defense %></span>
+      <span class="fstat hp">HP:<%= m[:current_hp] %></span>
+    </div>
+  </div>
+</div>

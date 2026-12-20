@@ -2,21 +2,27 @@
 <div class="hero">
   <div class="hero-bg"></div>
   <div class="hero-deco"></div>
+
   <% if user_signed_in? %>
-    <%= link_to "ログアウト", destroy_user_session_path, method: :delete, class: "btn-login" %>
+    <%= link_to "ログアウト", destroy_user_session_path, class: "btn-login", data: { turbo: false } %>
   <% else %>
     <%= link_to "ログイン", new_user_session_path, class: "btn-login" %>
   <% end %>
+
   <div class="logo">ARCANA</div>
   <div class="logo-sub">Card Battle</div>
+
   <div class="hero-btns">
     <%= link_to "対戦を始める", lobby_index_path, class: "btn-primary" %>
     <%= link_to "デッキを編集", decks_path, class: "btn-secondary" %>
   </div>
 </div>
 
-<!-- カード一覧 -->
+<!-- マイカード -->
 <div class="section">
+  <% if notice.present? %><div class="lobby-notice"><%= notice %></div><% end %>
+  <% if alert.present? %><div class="lobby-alert"><%= alert %></div><% end %>
+
   <div class="section-title">マイカード（<%= @cards.size %>枚）</div>
 
   <div class="manage-grid">
@@ -47,6 +53,10 @@
 
           <div class="manage-actions">
             <%= link_to "編集", edit_card_path(card), class: "manage-btn" %>
+            <%= button_to "複製", duplicate_card_path(card),
+                  method: :post,
+                  class: "manage-btn",
+                  data: { turbo: false } %>
             <%= button_to "削除", card_path(card),
                   method: :delete,
                   class: "manage-btn danger",

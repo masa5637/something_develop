@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_06_21_051118) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_20_092708) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -81,6 +81,13 @@ ActiveRecord::Schema[7.1].define(version: 2026_06_21_051118) do
     t.jsonb "state"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "mode", default: "cpu", null: false
+    t.integer "cpu_hp", default: 2000, null: false
+    t.integer "cpu_cost", default: 0, null: false
+    t.string "room_code"
+    t.bigint "guest_id"
+    t.index ["guest_id"], name: "index_games_on_guest_id"
+    t.index ["room_code"], name: "index_games_on_room_code"
     t.index ["user_id"], name: "index_games_on_user_id"
   end
 
@@ -104,4 +111,5 @@ ActiveRecord::Schema[7.1].define(version: 2026_06_21_051118) do
   add_foreign_key "deck_cards", "decks"
   add_foreign_key "decks", "users"
   add_foreign_key "games", "users"
+  add_foreign_key "games", "users", column: "guest_id"
 end

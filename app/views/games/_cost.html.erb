@@ -3,4 +3,9 @@
     <span class="cost-pip <%= 'on' if i < cost %>"></span>
   <% end %>
   <span class="cost-num"><%= cost %> / <%= Card::MAX_COST %></span>
+
+  <% if local_assigns[:deck] %>
+    <span class="count-chip <%= 'low' if deck <= 3 %>">デッキ <strong><%= deck %></strong></span>
+    <span class="count-chip">手札 <strong><%= hand %></strong></span>
+  <% end %>
 </div>

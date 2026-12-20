@@ -1,0 +1,49 @@
+<div class="pg">
+  <div class="topbar">
+    <a href="/" class="topbar-logo">ARCANA</a>
+    <div class="topbar-user">オンライン対戦</div>
+  </div>
+
+  <div class="wait-wrap">
+    <div class="lobby-title">部屋を作成しました</div>
+
+    <div class="room-code-display">
+      <div class="room-code" id="room-code"><%= @game.room_code %></div>
+      <div class="room-code-label">ルームコード</div>
+    </div>
+
+    <button type="button" class="copy-btn" id="copy-btn">コードをコピー</button>
+
+    <div class="waiting">相手の参加を<span>待機中</span>…</div>
+
+    <%= button_to "部屋を閉じる", game_path(@game), method: :delete, data: { turbo: false }, class: "back-btn" %>
+  </div>
+</div>
+
+<script>
+  document.getElementById("copy-btn").addEventListener("click", function () {
+    var btn = this;
+    var code = document.getElementById("room-code").textContent.trim();
+
+    function done() {
+      btn.textContent = "コピーしました！";
+      setTimeout(function () { btn.textContent = "コードをコピー"; }, 2000);
+    }
+
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(code).then(done);
+    } else {
+      // http のIPアドレスなどでは clipboard が使えないので代替手段
+      var ta = document.createElement("textarea");
+      ta.value = code;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  });
+</script>
+
+<%= render "games/poll", interval: 2000 %>

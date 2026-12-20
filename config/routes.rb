@@ -24,7 +24,11 @@ Rails.application.routes.draw do
 
   resources :lobby, only: [:index]
 
-  resources :cards
+  resources :cards do
+    member do
+      post :duplicate
+    end
+  end
 
   resources :decks do
     member do
@@ -33,18 +37,24 @@ Rails.application.routes.draw do
     end
   end
 
-  resources :games, only: [:show, :create] do
+  resources :games, only: [:show, :create, :destroy] do
+    collection do
+      post :create_room
+      post :join_room
+    end
     member do
+      get  :poll
+      post :surrender
       post :play_card
       post :attack
       post :end_turn
+      post :cpu_step
       post :select_spell
       post :confirm_spell_target
       post :cancel_spell
       post :select_attacker
       post :confirm_attack_target
       post :cancel_attack
-      post :cpu_step
     end
   end
 end

@@ -5,6 +5,9 @@
   </div>
 
   <div class="section">
+    <% if notice.present? %><div class="lobby-notice"><%= notice %></div><% end %>
+    <% if alert.present? %><div class="lobby-alert"><%= alert %></div><% end %>
+
     <div class="section-title">マイカード（<%= @cards.size %>枚）</div>
 
     <div class="manage-grid">
@@ -35,6 +38,10 @@
 
             <div class="manage-actions">
               <%= link_to "編集", edit_card_path(card), class: "manage-btn" %>
+              <%= button_to "複製", duplicate_card_path(card),
+                    method: :post,
+                    class: "manage-btn",
+                    data: { turbo: false } %>
               <%= button_to "削除", card_path(card),
                     method: :delete,
                     class: "manage-btn danger",

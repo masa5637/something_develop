@@ -1,3 +1,7 @@
+<% decks = current_user.decks.to_a %>
+<% deck_choices = decks.map { |d| ["#{d.name.presence || '名称未設定'}（#{d.total_count}枚）#{d.valid_for_battle? ? '' : ' ※ルール未達'}", d.id] } %>
+<% default_deck = decks.find(&:valid_for_battle?) || decks.first %>
+
 <div class="pg">
 
   <div class="topbar">
@@ -7,6 +11,13 @@
 
   <div class="lobby">
     <div class="lobby-title">対戦モードを選択</div>
+
+    <% if alert.present? %>
+      <div class="lobby-alert"><%= alert %></div>
+    <% end %>
+    <% if notice.present? %>
+      <div class="lobby-notice"><%= notice %></div>
+    <% end %>
 
     <!-- モード選択 -->
     <div class="mode-cards" id="mode-cards">
@@ -39,7 +50,7 @@
 
       <%= form_with url: games_path, method: :post, local: true do |f| %>
         <%= f.hidden_field :difficulty, id: "difficulty-input" %>
-        <%= f.hidden_field :deck_id, value: current_user.decks.first&.id %>
+        <%= f.hidden_field :deck_id, value: decks.first&.id %>
         <%= f.submit "対戦開始", class: "start-btn", id: "start-cpu-btn" %>
       <% end %>
 
@@ -48,32 +59,51 @@
 
     <!-- オンライン対戦パネル -->
     <div class="panel" id="online-panel">
-      <div class="room-tabs">
-        <button class="room-tab active" id="tab-create" onclick="switchRoomTab('create')">部屋を作る</button>
-        <button class="room-tab" id="tab-join" onclick="switchRoomTab('join')">部屋に入る</button>
-      </div>
-
-      <!-- 部屋作成 -->
-      <div class="room-create visible" id="room-create">
-        <div class="room-code-display">
-          <div class="room-code" id="room-code">----</div>
-          <div class="room-code-label">ルームコード</div>
+      <% if decks.empty? %>
+        <div class="lobby-note">
+          オンライン対戦にはデッキが必要です。
+          <%= link_to "デッキを作成する", new_deck_path %>
         </div>
-        <button class="copy-btn" onclick="copyCode()">コードをコピー</button>
-        <div class="waiting">相手の参加を<span>待機中</span>…</div>
-      </div>
+      <% else %>
+        <div class="room-tabs">
+          <button class="room-tab active" id="tab-create" onclick="switchRoomTab('create')">部屋を作る</button>
+          <button class="room-tab" id="tab-join" onclick="switchRoomTab('join')">部屋に入る</button>
+        </div>
 
-      <!-- 部屋参加 -->
-      <div class="room-join" id="room-join">
-        <input
-          class="input-field"
-          id="code-input"
-          placeholder="ルームコードを入力"
-          maxlength="4"
-          oninput="this.value=this.value.toUpperCase()"
-        />
-        <button class="join-btn">参加する</button>
-      </div>
+        <!-- 部屋作成 -->
+        <div class="room-create visible" id="room-create">
+          <%= form_with url: create_room_games_path, method: :post, local: true do |f| %>
+            <div class="field">
+              <label>使用するデッキ</label>
+              <%= f.select :deck_id, deck_choices, selected: default_deck&.id %>
+            </div>
+            <%= f.submit "部屋を作成", class: "start-btn visible" %>
+          <% end %>
+          <div class="lobby-note">作成するとルームコードが表示されます。相手にコードを伝えてください。</div>
+        </div>
+
+        <!-- 部屋参加 -->
+        <div class="room-join" id="room-join">
+          <%= form_with url: join_room_games_path, method: :post, local: true do |f| %>
+            <div class="field">
+              <label>ルームコード</label>
+              <%= f.text_field :room_code,
+                    class: "input-field",
+                    placeholder: "4文字のコード",
+                    maxlength: 4,
+                    autocomplete: "off",
+                    oninput: "this.value=this.value.toUpperCase()" %>
+            </div>
+            <div class="field">
+              <label>使用するデッキ</label>
+              <%= f.select :deck_id, deck_choices, selected: default_deck&.id %>
+            </div>
+            <%= f.submit "参加する", class: "join-btn" %>
+          <% end %>
+        </div>
+
+        <div class="lobby-note">オンライン対戦では、ルールを満たしたデッキだけ使えます。</div>
+      <% end %>
 
       <button class="back-btn" onclick="hidePanel('online')">← 戻る</button>
     </div>
@@ -86,5 +116,3 @@
 
   </div>
 </div>
-
-<%= javascript_import_module_tag "lobby" %>

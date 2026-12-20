@@ -34,6 +34,18 @@ class CardsController < ApplicationController
     @card.destroy
      redirect_back fallback_location: cards_path, notice: "カードを削除しました"
   end
+  def duplicate
+    source = current_user.cards.find(params[:id])
+
+    copy = source.dup
+    copy.image.attach(source.image.blob) if source.image.attached?
+
+    if copy.save
+      redirect_back fallback_location: cards_path, notice: "「#{source.name}」をコピーしました"
+    else
+      redirect_back fallback_location: cards_path, alert: copy.errors.full_messages.join("、")
+    end
+  end
 
   def set_card
     @card = current_user.cards.find(params[:id])

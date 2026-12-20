@@ -1,5 +1,6 @@
 class Game < ApplicationRecord
-  belongs_to :user
+  belongs_to :user                                        # ホスト（部屋を作った人 / CPU戦のプレイヤー）
+  belongs_to :guest, class_name: "User", optional: true   # オンライン対戦で参加した人
 
   PLAYER_START_HP = 2000
   CPU_START_HP = 2000
@@ -10,203 +11,317 @@ class Game < ApplicationRecord
   START_COST = 3          # 開始時のコスト
   COST_REFUND_RATE = 0.5  # 破壊されたモンスターのコストの何割を持ち主に返すか（1.0で全額）
 
+  # "player" = ホスト側 / "cpu" = CPU（CPU戦）またはゲスト（オンライン対戦）
+  SIDES = %w[player cpu].freeze
+
   SINGLE_TARGET_EFFECTS = %w[enemy_monster self_monster].freeze
 
-  # ---- 対戦開始 ----
+  ROOM_CODE_CHARS = %w[
+    A B C D E F G H J K L M N P Q R S T U V W X Y Z 2 3 4 5 6 7 8 9
+  ].freeze
 
+  # =====================================================
+  # 対戦の作成
+  # =====================================================
+
+  # CPU戦を開始する
   def self.start_for(user:, deck:, difficulty:)
-    player_deck_card_ids = deck.cards.pluck(:id).shuffle
-    player_hand_ids = player_deck_card_ids.shift(HAND_SIZE)
-
     cpu_user = User.find_by!(email: "cpu_bot@arcana.local")
     prefix = "CPU_#{difficulty.upcase}_"
     cpu_deck = cpu_user.decks.where("name LIKE ?", "#{Deck.sanitize_sql_like(prefix)}%").to_a.sample
     if cpu_deck.nil?
       raise ActiveRecord::RecordNotFound, "CPUデッキが見つかりません（#{difficulty}）。rails db:seed を実行してください"
     end
-    cpu_deck_ids = cpu_deck.cards.pluck(:id).shuffle
-    cpu_hand_ids = cpu_deck_ids.shift(HAND_SIZE)
 
-    first_turn = ["player", "cpu"].sample
+    first_turn = SIDES.sample
+    state = initial_state(deck, cpu_deck, first_turn)
+    state["cpu_phase"] = "start" if first_turn == "cpu"
 
+    create!(user: user, mode: "cpu", difficulty: difficulty, status: "in_progress", state: state)
+  end
+
+  # オンライン対戦の部屋を作る（相手が来るまで "waiting"）
+  def self.create_room!(user:, deck:)
     create!(
       user: user,
-      difficulty: difficulty,
-      status: "in_progress",
-      state: {
-        "turn_count" => 1,
-        "player_hp" => PLAYER_START_HP,
-        "cpu_hp" => CPU_START_HP,
-        "player_cost" => START_COST,
-        "cpu_cost" => START_COST,
-        "player_deck" => player_deck_card_ids,
-        "cpu_deck" => cpu_deck_ids,
-        "player_hand" => player_hand_ids,
-        "cpu_hand" => cpu_hand_ids,
-        "player_field" => [],
-        "cpu_field" => [],
-        "pending_spell_id" => nil,
-        "pending_attacker_index" => nil,
-        "cpu_phase" => first_turn == "cpu" ? "start" : nil,
-        "last_event" => nil,
-        "turn" => first_turn,
-        "log" => [first_turn == "player" ? "あなたが先攻です！" : "相手が先攻です！"]
-      }
+      mode: "online",
+      status: "waiting",
+      room_code: generate_room_code,
+      state: { "host_deck_id" => deck.id, "log" => [] }
     )
-    # CPU先攻の場合は、対戦画面が cpu_step を自動で呼んで1手ずつ進める
   end
 
-  # ---- 読み取り用メソッド ----
-
-  def player_hp
-    state["player_hp"]
-  end
-
-  def cpu_hp
-    state["cpu_hp"]
-  end
-
-  def player_cost
-    state["player_cost"].to_i
-  end
-
-  def cpu_cost
-    state["cpu_cost"].to_i
-  end
-
-  def can_afford?(card)
-    card.cost <= player_cost
-  end
-
-  def turn
-    state["turn"]
-  end
-
-  def log
-    state["log"]
-  end
-
-  # 直前に起きたCPUの行動（画面の演出用）
-  # { "type" => "summon" | "attack" | "direct", "index" => CPU側の位置, "target" => 自分側の位置 }
-  def last_event
-    state["last_event"]
-  end
-
-  def player_hand_cards
-    Card.where(id: state["player_hand"])
-  end
-
-  def player_field_monsters
-    state["player_field"].map.with_index do |f, i|
-      card = Card.find(f["card_id"])
-      { index: i, card: card, current_hp: f["current_hp"], attacked: f["attacked"],
-        atk: card.attack + f["atk_bonus"].to_i }
+  def self.generate_room_code
+    loop do
+      code = Array.new(4) { ROOM_CODE_CHARS.sample }.join
+      return code unless where(status: "waiting", room_code: code).exists?
     end
   end
 
-  def cpu_field_monsters
-    state["cpu_field"].map.with_index do |f, i|
-      card = Card.find(f["card_id"])
-      { index: i, card: card, current_hp: f["current_hp"], attacked: f["attacked"],
-        atk: card.attack + f["atk_bonus"].to_i }
-    end
+  def self.initial_state(player_deck, cpu_deck, first_turn)
+    player_ids = player_deck.cards.pluck(:id).shuffle
+    cpu_ids = cpu_deck.cards.pluck(:id).shuffle
+    player_hand = player_ids.shift(HAND_SIZE)
+    cpu_hand = cpu_ids.shift(HAND_SIZE)
+
+    {
+      "turn_count" => 1,
+      "player_hp" => PLAYER_START_HP,
+      "cpu_hp" => CPU_START_HP,
+      "player_cost" => START_COST,
+      "cpu_cost" => START_COST,
+      "player_deck" => player_ids,
+      "cpu_deck" => cpu_ids,
+      "player_hand" => player_hand,
+      "cpu_hand" => cpu_hand,
+      "player_field" => [],
+      "cpu_field" => [],
+      "pending_spell_id" => nil,
+      "pending_attacker_index" => nil,
+      "cpu_phase" => nil,
+      "last_event" => nil,
+      "winner" => nil,
+      "turn" => first_turn,
+      "log" => [{ "t" => "{a}が先攻です！", "s" => first_turn, "h" => nil, "o" => nil }]
+    }
   end
 
-  def add_log(message)
-    state["log"] << message
-    state["log"].shift if state["log"].size > 20
+  # ゲストが参加して対戦開始
+  def join!(guest:, deck:)
+    host_deck = Deck.find(state["host_deck_id"])
+    self.guest = guest
+    self.status = "in_progress"
+    self.room_code = nil
+    self.state = self.class.initial_state(host_deck, deck, SIDES.sample)
+    save!
+  end
+
+  # =====================================================
+  # モード・状態
+  # =====================================================
+
+  def cpu_mode?
+    mode == "cpu"
+  end
+
+  def online?
+    mode == "online"
+  end
+
+  def waiting?
+    status == "waiting"
+  end
+
+  def in_progress?
+    status == "in_progress"
   end
 
   def finished?
     status == "finished"
   end
 
-  # ---- プレイヤーの行動 ----
+  # この人が「どちら側」か（参加者でなければ nil）
+  def side_for(user_record)
+    return "player" if user_id == user_record.id
+    return "cpu" if guest_id.present? && guest_id == user_record.id
+    nil
+  end
 
-  def play_card(card_id)
-    return unless turn == "player"
-    card = Card.find(card_id)
-    return unless state["player_hand"].include?(card_id)
+  def foe_of(side)
+    side == "player" ? "cpu" : "player"
+  end
 
-    if card.monster?
-      if state["player_field"].size >= FIELD_LIMIT
-        add_log("モンスターゾーンがいっぱいです")
-        save!
-        return
-      end
-      unless can_afford?(card)
-        add_log("コストが足りません（必要 #{card.cost} / 現在 #{player_cost}）")
-        save!
-        return
-      end
+  # 今その側が操作できるか
+  def acting?(side)
+    in_progress? && turn == side
+  end
 
-      state["player_cost"] = player_cost - card.cost
-      state["player_field"] << { "card_id" => card.id, "current_hp" => card.tier, "attacked" => false, "atk_bonus" => 0 }
-      add_log("#{card.name}を召喚した！（コスト#{card.cost}）")
-      state["player_hand"].delete(card_id)
-      save!
+  def turn
+    state["turn"]
+  end
+
+  def last_event
+    state["last_event"]
+  end
+
+  def winner
+    state["winner"] || (state["cpu_hp"].to_i <= 0 ? "player" : "cpu")
+  end
+
+  def display_name(side)
+    if side == "player"
+      user.username.presence || "プレイヤー"
+    elsif online?
+      guest&.username.presence || "プレイヤー"
     else
-      select_spell(card_id)
+      "CPU"
     end
   end
 
-  def select_attacker(attacker_index)
-    return unless turn == "player"
+  def avatar_label(side)
+    side == "cpu" && cpu_mode? ? "CPU" : display_name(side).first(2)
+  end
+
+  # =====================================================
+  # 読み取り用メソッド（side は "player" か "cpu"）
+  # =====================================================
+
+  def hp_of(side)
+    state["#{side}_hp"].to_i
+  end
+
+  def cost_of(side)
+    state["#{side}_cost"].to_i
+  end
+
+  def deck_count(side)
+    state["#{side}_deck"].to_a.size
+  end
+
+  def hand_count(side)
+    state["#{side}_hand"].to_a.size
+  end
+
+  def hand_cards(side)
+    Card.where(id: state["#{side}_hand"])
+  end
+
+  def can_afford?(side, card)
+    card.cost <= cost_of(side)
+  end
+
+  def field_monsters(side)
+    state["#{side}_field"].map.with_index do |f, i|
+      card = Card.find(f["card_id"])
+      { index: i, card: card, current_hp: f["current_hp"], attacked: f["attacked"],
+        atk: card.attack + f["atk_bonus"].to_i }
+    end
+  end
+
+  # ログを「見ている人」の視点で文章にして返す
+  #  {a} → 自分なら「あなた」、相手なら「相手」
+  def log_lines(viewer_side, limit = nil)
+    lines = Array(state["log"]).filter_map do |entry|
+      next entry if entry.is_a?(String)
+      next if entry["o"] && entry["o"] != viewer_side
+
+      side = entry["s"]
+      text = (side && side != viewer_side && entry["h"]) ? entry["h"] : entry["t"]
+      text.gsub("{a}", side == viewer_side ? "あなた" : "相手")
+    end
+    limit ? lines.last(limit) : lines
+  end
+
+  # text: 表示する文章 / side: 行動した側 / hide: 相手には見せない部分を伏せた文章 / only: その側にだけ見せる
+  def add_log(text, side = nil, hide: nil, only: nil)
+    state["log"] ||= []
+    state["log"] << { "t" => text, "s" => side, "h" => hide, "o" => only }
+    state["log"].shift while state["log"].size > 30
+  end
+
+  # =====================================================
+  # プレイヤーの行動
+  # =====================================================
+
+  def play_card(side, card_id)
+    return unless acting?(side)
+    return unless state["#{side}_hand"].include?(card_id)
+
+    card = Card.find(card_id)
+
+    if card.monster?
+      if state["#{side}_field"].size >= FIELD_LIMIT
+        add_log("モンスターゾーンがいっぱいです", nil, only: side)
+        save!
+        return
+      end
+      unless can_afford?(side, card)
+        add_log("コストが足りません（必要 #{card.cost} / 現在 #{cost_of(side)}）", nil, only: side)
+        save!
+        return
+      end
+
+      state["#{side}_cost"] = cost_of(side) - card.cost
+      state["#{side}_field"] << new_field_entry(card)
+      state["#{side}_hand"].delete(card_id)
+      state["last_event"] = { "type" => "summon", "side" => side, "index" => state["#{side}_field"].size - 1 }
+      add_log("{a}が#{card.name}を召喚した！（コスト#{card.cost}）", side)
+      save!
+    else
+      select_spell(side, card_id)
+    end
+  end
+
+  def select_attacker(side, attacker_index)
+    return unless acting?(side)
     return if state["turn_count"] == 1
-    attacker = state["player_field"][attacker_index]
+
+    attacker = state["#{side}_field"][attacker_index]
     return if attacker.nil? || attacker["attacked"]
 
-    if state["cpu_field"].empty?
-      attack(attacker_index)
+    if state["#{foe_of(side)}_field"].empty?
+      attack(side, attacker_index)
     else
       state["pending_attacker_index"] = attacker_index
       save!
     end
   end
 
-  def pending_attacker
+  def pending_attacker(side = turn)
     return nil if state["pending_attacker_index"].nil?
-    state["player_field"][state["pending_attacker_index"]]
+    state["#{side}_field"][state["pending_attacker_index"]]
   end
 
-  def confirm_attack_target(target_index)
+  def confirm_attack_target(side, target_index)
+    return unless acting?(side)
     return if state["pending_attacker_index"].nil?
+
     attacker_index = state["pending_attacker_index"]
     state["pending_attacker_index"] = nil
-    attack(attacker_index, target_index)
+    attack(side, attacker_index, target_index)
+    save!
   end
 
-  def cancel_attack
+  def cancel_attack(side)
+    return unless acting?(side)
     state["pending_attacker_index"] = nil
     save!
   end
 
-  def attack(attacker_index, target_index = nil)
-    return unless turn == "player"
+  def attack(side, attacker_index, target_index = nil)
+    return unless acting?(side)
     return if state["turn_count"] == 1
-    attacker = state["player_field"][attacker_index]
+
+    foe = foe_of(side)
+    attacker = state["#{side}_field"][attacker_index]
     return if attacker.nil? || attacker["attacked"]
 
     attacker_card = Card.find(attacker["card_id"])
     power = [attacker_card.attack + attacker["atk_bonus"].to_i, 0].max
 
-    if state["cpu_field"].empty?
-      state["cpu_hp"] -= power
-      add_log("#{attacker_card.name}が直接攻撃！ #{power}ダメージ！")
+    if state["#{foe}_field"].empty?
+      state["#{foe}_hp"] -= power
+      add_log("{a}の#{attacker_card.name}が直接攻撃！ #{power}ダメージ！", side)
+      state["last_event"] = { "type" => "direct", "side" => side, "index" => attacker_index }
     else
-      target = state["cpu_field"][target_index]
+      return if target_index.nil?
+      target = state["#{foe}_field"][target_index]
       return if target.nil?
-      target_card = Card.find(target["card_id"])
 
+      target_card = Card.find(target["card_id"])
       damage = [power - target_card.defense, 0].max
       target["current_hp"] -= damage
-      add_log("#{attacker_card.name}が#{target_card.name}を攻撃！ #{damage}ダメージ！")
+      add_log("{a}の#{attacker_card.name}が#{target_card.name}を攻撃！ #{damage}ダメージ！", side)
 
+      survived_index = target_index
       if target["current_hp"] <= 0
         add_log("#{target_card.name}は破壊された！")
-        state["cpu_field"].delete_at(target_index)
-        refund_cost("cpu", target_card)
+        state["#{foe}_field"].delete_at(target_index)
+        refund_cost(foe, target_card)
+        survived_index = nil
       end
+
+      state["last_event"] = { "type" => "attack", "side" => side, "index" => attacker_index, "target" => survived_index }
     end
 
     attacker["attacked"] = true
@@ -214,49 +329,65 @@ class Game < ApplicationRecord
     check_finish!
   end
 
-  # ターン終了：CPUのターンを「開始状態」にするだけ。
-  # 実際の行動は cpu_step が1手ずつ進める。
-  def end_turn
-    return unless turn == "player"
+  def end_turn(side)
+    return unless acting?(side)
+
+    next_side = foe_of(side)
+
     state["pending_spell_id"] = nil
     state["pending_attacker_index"] = nil
-    state["turn"] = "cpu"
-    state["turn_count"] += 1
-    state["cpu_phase"] = "start"
     state["last_event"] = nil
+    state["#{side}_field"].each { |f| f["attacked"] = false }
+    state["turn_count"] += 1
+    state["turn"] = next_side
+
+    if cpu_mode? && next_side == "cpu"
+      # CPUのターンは cpu_step が1手ずつ進める
+      state["cpu_phase"] = "start"
+    else
+      begin_turn(next_side)
+    end
+
     save!
   end
 
-  # ---- 魔法カードの対象選択 ----
+  def surrender(side)
+    return unless in_progress?
 
-  def select_spell(card_id)
-    return unless turn == "player"
+    state["#{side}_hp"] = 0
+    add_log("{a}は降参した", side)
+    save!
+    check_finish!
+  end
+
+  # =====================================================
+  # 魔法カード
+  # =====================================================
+
+  def select_spell(side, card_id)
+    return unless acting?(side)
+    return unless state["#{side}_hand"].include?(card_id)
+
     card = Card.find(card_id)
     return unless card.spell?
-    return unless state["player_hand"].include?(card_id)
 
-    unless can_afford?(card)
-      add_log("コストが足りません（必要 #{card.cost} / 現在 #{player_cost}）")
+    unless can_afford?(side, card)
+      add_log("コストが足りません（必要 #{card.cost} / 現在 #{cost_of(side)}）", nil, only: side)
       save!
       return
     end
 
     if SINGLE_TARGET_EFFECTS.include?(card.effect_target)
-      field = card.effect_target == "enemy_monster" ? "cpu_field" : "player_field"
+      field = card.effect_target == "enemy_monster" ? "#{foe_of(side)}_field" : "#{side}_field"
       if state[field].empty?
-        add_log("対象にできるモンスターがいません")
+        add_log("対象にできるモンスターがいません", nil, only: side)
         save!
         return
       end
       state["pending_spell_id"] = card_id
       save!
     else
-      state["player_cost"] = player_cost - card.cost
-      apply_spell(card, attacker: "player")
-      add_log("#{card.name}を発動した！（コスト#{card.cost}）")
-      state["player_hand"].delete(card_id)
-      save!
-      check_finish!
+      cast_spell(side, card)
     end
   end
 
@@ -265,37 +396,31 @@ class Game < ApplicationRecord
     Card.find(state["pending_spell_id"])
   end
 
-  def confirm_spell_target(target_index)
+  def confirm_spell_target(side, target_index)
+    return unless acting?(side)
     return unless state["pending_spell_id"]
-    card_id = state["pending_spell_id"]
-    card = Card.find(card_id)
-    return unless can_afford?(card)
 
-    state["player_cost"] = player_cost - card.cost
-    apply_spell(card, attacker: "player", target_index: target_index)
-    add_log("#{card.name}を発動した！（コスト#{card.cost}）")
+    card = Card.find(state["pending_spell_id"])
+    return unless state["#{side}_hand"].include?(card.id)
+    return unless can_afford?(side, card)
 
-    state["player_hand"].delete(card_id)
-    state["pending_spell_id"] = nil
-    save!
-    check_finish!
+    cast_spell(side, card, target_index)
   end
 
-  def cancel_spell
+  def cancel_spell(side)
+    return unless acting?(side)
     state["pending_spell_id"] = nil
     save!
   end
 
-  # ---- CPUの行動（1手ずつ進める） ----
+  # =====================================================
+  # CPUの行動（1手ずつ進める）
   # 画面が数秒ごとに呼び出す。1回の呼び出しで1アクションだけ実行する。
-  #   start  → ターン開始（コスト回復・ドロー）
-  #   summon → モンスターを1体召喚（出せなくなったら attack へ）
-  #   attack → モンスター1体で攻撃（攻撃できる子がいなくなったら end へ）
-  #   end    → プレイヤーのターンへ
+  #   start → summon（1体ずつ）→ attack（1体ずつ）→ end
+  # =====================================================
 
   def cpu_step
-    return unless turn == "cpu"
-    return if finished?
+    return unless cpu_mode? && in_progress? && turn == "cpu"
 
     case state["cpu_phase"]
     when "start"  then cpu_phase_start
@@ -310,15 +435,24 @@ class Game < ApplicationRecord
 
   private
 
+  def new_field_entry(card)
+    { "card_id" => card.id, "current_hp" => card.tier, "attacked" => false, "atk_bonus" => 0 }
+  end
+
+  # ターン開始時の処理（コスト+1、ドロー）。ゲーム最初のターンは行わない。
+  def begin_turn(side)
+    add_log("{a}のターンです", side)
+    return if state["turn_count"] == 1
+
+    gain_cost(side)
+    draw_card(side)
+  end
+
   # ---- CPUの各フェーズ ----
 
   def cpu_phase_start
     state["last_event"] = nil
-    add_log("相手のターン！")
-    unless state["turn_count"] == 1
-      gain_cost("cpu")
-      draw_card("cpu")
-    end
+    begin_turn("cpu")
     state["cpu_phase"] = "summon"
   end
 
@@ -326,11 +460,11 @@ class Game < ApplicationRecord
     card = cpu_summon_candidate
 
     if card
-      state["cpu_cost"] = cpu_cost - card.cost
-      state["cpu_field"] << { "card_id" => card.id, "current_hp" => card.tier, "attacked" => false, "atk_bonus" => 0 }
+      state["cpu_cost"] = cost_of("cpu") - card.cost
+      state["cpu_field"] << new_field_entry(card)
       state["cpu_hand"].delete(card.id)
-      add_log("相手が#{card.name}を召喚した！（コスト#{card.cost}）")
-      state["last_event"] = { "type" => "summon", "index" => state["cpu_field"].size - 1 }
+      add_log("{a}が#{card.name}を召喚した！（コスト#{card.cost}）", "cpu")
+      state["last_event"] = { "type" => "summon", "side" => "cpu", "index" => state["cpu_field"].size - 1 }
     else
       state["cpu_phase"] = "attack"
       cpu_phase_attack
@@ -356,14 +490,14 @@ class Game < ApplicationRecord
 
     if state["player_field"].empty?
       state["player_hp"] -= power
-      add_log("相手の#{attacker_card.name}が直接攻撃！ #{power}ダメージ！")
-      state["last_event"] = { "type" => "direct", "index" => index }
+      add_log("{a}の#{attacker_card.name}が直接攻撃！ #{power}ダメージ！", "cpu")
+      state["last_event"] = { "type" => "direct", "side" => "cpu", "index" => index }
     else
       target = state["player_field"].first
       target_card = Card.find(target["card_id"])
       damage = [power - target_card.defense, 0].max
       target["current_hp"] -= damage
-      add_log("相手の#{attacker_card.name}が#{target_card.name}を攻撃！ #{damage}ダメージ！")
+      add_log("{a}の#{attacker_card.name}が#{target_card.name}を攻撃！ #{damage}ダメージ！", "cpu")
 
       target_index = 0
       if target["current_hp"] <= 0
@@ -372,22 +506,20 @@ class Game < ApplicationRecord
         refund_cost("player", target_card)
         target_index = nil
       end
-      state["last_event"] = { "type" => "attack", "index" => index, "target" => target_index }
+      state["last_event"] = { "type" => "attack", "side" => "cpu", "index" => index, "target" => target_index }
     end
 
     attacker["attacked"] = true
   end
 
   def cpu_phase_end
-    state["player_field"].each { |f| f["attacked"] = false }
     state["cpu_field"].each { |f| f["attacked"] = false }
+    state["player_field"].each { |f| f["attacked"] = false }
     state["turn_count"] += 1
     state["turn"] = "player"
     state["cpu_phase"] = nil
     state["last_event"] = nil
-    gain_cost("player")
-    draw_card("player")
-    add_log("あなたのターンです")
+    begin_turn("player")
   end
 
   # CPUが次に召喚するモンスター（払えるものの中でコスト最大）
@@ -395,32 +527,44 @@ class Game < ApplicationRecord
     return nil if state["cpu_field"].size >= FIELD_LIMIT
 
     state["cpu_hand"].map { |id| Card.find(id) }
-                     .select { |c| c.monster? && c.cost <= cpu_cost }
+                     .select { |c| c.monster? && c.cost <= cost_of("cpu") }
                      .max_by(&:cost)
   end
 
   # ---- コスト処理 ----
 
-  def gain_cost(owner)
-    key = "#{owner}_cost"
+  def gain_cost(side)
+    key = "#{side}_cost"
     state[key] = [state[key].to_i + 1, Card::MAX_COST].min
   end
 
   # 破壊されたモンスターのコストを持ち主に返す
-  def refund_cost(owner, card)
+  def refund_cost(side, card)
     amount = (card.cost * COST_REFUND_RATE).floor
     return if amount <= 0
 
-    key = "#{owner}_cost"
+    key = "#{side}_cost"
     state[key] = [state[key].to_i + amount, Card::MAX_COST].min
-    add_log("#{owner == 'player' ? 'あなた' : '相手'}のコストが#{amount}回復した")
+    add_log("{a}のコストが#{amount}回復した", side)
   end
 
   # ---- 魔法の効果 ----
 
+  def cast_spell(side, card, target_index = nil)
+    state["#{side}_cost"] = cost_of(side) - card.cost
+    state["last_event"] = nil
+    add_log("{a}が#{card.name}を発動した！（コスト#{card.cost}）", side)
+    apply_spell(card, attacker: side, target_index: target_index)
+
+    state["#{side}_hand"].delete(card.id)
+    state["pending_spell_id"] = nil
+    save!
+    check_finish!
+  end
+
   def apply_spell(card, attacker:, target_index: nil)
-    own = attacker == "player" ? "player" : "cpu"
-    foe = attacker == "player" ? "cpu" : "player"
+    own = attacker
+    foe = foe_of(attacker)
     value = card.effect_value.to_i
 
     case card.effect_target
@@ -433,15 +577,17 @@ class Game < ApplicationRecord
         apply_to_monster(card, "#{foe}_field", i, value)
       end
     when "enemy_player"
-      apply_to_player(card, "#{foe}_hp", value)
+      apply_to_player(card, foe, value)
     when "self_player"
-      apply_to_player(card, "#{own}_hp", value)
+      apply_to_player(card, own, value)
     end
   end
 
   def apply_to_monster(card, field, index, value)
+    return if index.nil?
     target = state[field][index]
     return if target.nil?
+
     target_card = Card.find(target["card_id"])
     owner = field.delete_suffix("_field")
 
@@ -470,37 +616,40 @@ class Game < ApplicationRecord
     end
   end
 
-  def apply_to_player(card, hp_key, value)
+  def apply_to_player(card, target_side, value)
+    hp_key = "#{target_side}_hp"
+
     case card.effect_action
     when "damage"
       state[hp_key] -= value
-      add_log("#{value}ダメージ！")
+      add_log("{a}に#{value}ダメージ！", target_side)
     when "heal"
       state[hp_key] = [state[hp_key] + value, PLAYER_START_HP].min
-      add_log("HPが#{value}回復！")
+      add_log("{a}のHPが#{value}回復！", target_side)
     end
   end
 
+  # ---- 勝敗・ドロー ----
+
   def check_finish!
-    if state["cpu_hp"] <= 0
-      self.status = "finished"
-      add_log("勝利！")
-      save!
-    elsif state["player_hp"] <= 0
-      self.status = "finished"
-      add_log("敗北…")
-      save!
-    end
+    return if finished?
+
+    loser = SIDES.find { |s| state["#{s}_hp"].to_i <= 0 }
+    return if loser.nil?
+
+    self.status = "finished"
+    state["winner"] = foe_of(loser)
+    add_log("{a}の勝利！", state["winner"])
+    save!
   end
 
   def draw_card(side)
     deck_key = "#{side}_deck"
-    hand_key = "#{side}_hand"
     return if state[deck_key].empty?
 
     drawn_id = state[deck_key].shift
-    state[hand_key] << drawn_id
+    state["#{side}_hand"] << drawn_id
     card = Card.find(drawn_id)
-    add_log("#{side == 'player' ? 'あなた' : '相手'}は#{card.name}をドローした")
+    add_log("{a}は#{card.name}をドローした", side, hide: "{a}はカードをドローした")
   end
 end
