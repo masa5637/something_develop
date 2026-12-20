@@ -3099,3 +3099,157 @@ a {
   border-color: rgba(201, 184, 122, 0.35);
   color: #c9b87a;
 }
+
+
+/* ==================================================
+   スマホ対応（画面幅 600px 以下）
+   ※ application.css の一番最後に置く
+   ================================================== */
+
+@media (max-width: 600px) {
+
+  /* ---------- 共通 ---------- */
+  .pg { overflow-x: clip; }
+
+  /* iPhoneで入力時に画面が拡大されるのを防ぐ（16px以上にする） */
+  input, select, textarea,
+  .field input, .deck-name-bar input, .input-field { font-size: 16px; }
+
+  /* ダブルタップ拡大を防いで、反応を速くする */
+  button, a { touch-action: manipulation; }
+
+  .btn-main { min-height: 44px; }
+
+  .topbar { padding: 10px 12px; gap: 8px; }
+  .topbar-logo { font-size: 13px; letter-spacing: 0.15em; }
+  .turn-badge {
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    padding: 5px 8px;
+    white-space: nowrap;
+  }
+  .end-btn {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    padding: 8px 10px;
+    min-height: 36px;
+    white-space: nowrap;
+  }
+
+  /* ---------- ホーム・ロビー・フォーム ---------- */
+  .hero { padding: 40px 16px 32px; }
+  .hero .logo { font-size: 34px; }
+  .section { padding: 24px 14px; }
+  .lobby { padding: 20px 14px; }
+  .mode-card { padding: 16px; }
+  .form-area { padding: 20px 14px; }
+  .form-wrapper .card { padding: 20px 16px; }
+  .card-form { padding: 16px; }
+
+  /* ---------- カード一覧・デッキ一覧（2列） ---------- */
+  .manage-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .manage-body { padding: 8px 10px 10px; }
+  .manage-btn { min-height: 40px; padding: 10px 4px; }
+
+  .decks-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .decks-grid .deck-card { padding: 12px; min-height: 130px; }
+  .deck-card-actions .card-edit-link,
+  .deck-card-actions .card-delete-btn {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ---------- デッキ編集（縦並び・3列） ---------- */
+  .deck-name-bar { padding: 12px; }
+  .deck-status {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 10px 12px;
+  }
+  .deck-status-item { min-width: 0; }
+  .deck-flash { margin: 0 12px 10px; }
+  .deck-editor { padding: 0 10px 20px; gap: 12px; }
+  .deck-pane { padding: 10px; }
+  .deck-editor .cards-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .pool-filter { min-height: 38px; }
+
+  /* ---------- 対戦画面 ---------- */
+  .field { padding: 8px; gap: 6px; }
+  .zone-block { padding: 6px 6px 8px; }
+  .zone-cards { gap: 4px; }
+
+  /* 5枠が必ず画面幅に収まるよう、カード幅を画面幅から計算する */
+  .fcard, .empty-slot {
+    width: calc((100vw - 50px) / 5);
+    height: auto;
+    aspect-ratio: 2 / 3;
+  }
+  .fcard-img {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+  }
+  .fcard-img img,
+  .fcard-img .card-img-tag { position: absolute; inset: 0; }
+  .fcard-rune { font-size: 22px; }
+  .fcard-footer { padding: 3px 4px; }
+  .fcard-name { font-size: 8px; margin-bottom: 2px; }
+  .fcard-stats { gap: 2px 4px; }
+  .fstat { font-size: 8px; }
+
+  .player-strip { gap: 8px; }
+  .avatar { width: 34px; height: 34px; font-size: 10px; }
+  .pname { font-size: 11px; }
+  .hp-num { font-size: 11px; }
+  .cost-pip { width: 9px; height: 9px; }
+
+  .log-strip { padding: 5px 8px; }
+  .log-line { font-size: 11px; }
+  .log-line.latest { font-size: 12px; }
+
+  /* 手札は画面下に固定。スクロールしても常に押せる */
+  .hand-area {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    background: #0f0e15;
+    padding: 6px 8px max(8px, env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 14px rgba(0, 0, 0, 0.5);
+  }
+  .hand-label { margin-bottom: 4px; }
+  .hand-row {
+    justify-content: flex-start;
+    gap: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+  .hcard { width: 86px; height: 134px; }
+  .hcard-img { height: 62px; }
+  .hcard-footer { padding: 4px 5px; }
+  .hcard-name { font-size: 9px; }
+  .hstat { font-size: 9px; }
+  .hcard-type {
+    font-size: 8px;
+    line-height: 1.3;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+  }
+  .cost-badge { width: 18px; height: 18px; font-size: 10px; }
+
+  /* カード詳細ウィンドウ */
+  .detail-panel { max-height: 92vh; overflow-y: auto; }
+  .detail-img { max-height: 42vh; }
+}
+
+/* タッチ操作の端末では、ホバーで動くアニメーションを無効にする */
+@media (hover: none) {
+  .fcard:hover,
+  .hcard:hover { transform: none; }
+}
