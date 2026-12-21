@@ -1,13 +1,17 @@
 # Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
 
 one:
-  name: MyString
-  attack: 1
-  defense: 1
+  name: スライム
+  card_type: monster
+  tier: 100
+  attack: 50
+  defense: 50
   user: one
 
 two:
-  name: MyString
-  attack: 1
-  defense: 1
+  name: ゴブリン
+  card_type: monster
+  tier: 100
+  attack: 50
+  defense: 50
   user: two

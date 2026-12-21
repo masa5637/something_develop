@@ -16,6 +16,9 @@ class Game < ApplicationRecord
 
   SINGLE_TARGET_EFFECTS = %w[enemy_monster self_monster].freeze
 
+  # CPU戦の難易度（キー → 表示名）
+  DIFFICULTIES = { "easy" => "弱", "mid" => "中", "hard" => "強" }.freeze
+
   ROOM_CODE_CHARS = %w[
     A B C D E F G H J K L M N P Q R S T U V W X Y Z 2 3 4 5 6 7 8 9
   ].freeze
@@ -84,6 +87,30 @@ class Game < ApplicationRecord
       "turn" => first_turn,
       "log" => [{ "t" => "{a}が先攻です！", "s" => first_turn, "h" => nil, "o" => nil }]
     }
+  end
+
+  # ルームコードで部屋に参加する（Web と API で共用）。
+  # 戻り値の error は nil（成功）か :deck_required / :deck_invalid / :room_not_found / :own_room。
+  JoinResult = Struct.new(:game, :error, keyword_init: true)
+
+  def self.join_by_code(code:, guest:, deck:)
+    return JoinResult.new(error: :deck_required) if deck.nil?
+    return JoinResult.new(error: :deck_invalid) unless deck.valid_for_battle?
+
+    code = code.to_s.strip.upcase
+    game = nil
+    transaction do
+      game = lock.find_by(room_code: code, status: "waiting")
+      game.join!(guest: guest, deck: deck) if game && game.user_id != guest.id
+    end
+
+    if game.nil?
+      JoinResult.new(error: :room_not_found)
+    elsif game.user_id == guest.id
+      JoinResult.new(game: game, error: :own_room)
+    else
+      JoinResult.new(game: game)
+    end
   end
 
   # ゲストが参加して対戦開始

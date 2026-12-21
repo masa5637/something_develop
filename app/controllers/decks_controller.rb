@@ -41,17 +41,10 @@ class DecksController < ApplicationController
   def add_card
     card = current_user.cards.find(params[:card_id])
 
-    if @deck.cards.include?(card)
-      redirect_to edit_deck_path(@deck), alert: "すでにデッキに入っています" and return
-    end
-    if @deck.cards.count >= Deck::MAX_CARDS
-      redirect_to edit_deck_path(@deck), alert: "デッキは#{Deck::MAX_CARDS}枚までです" and return
-    end
-    if card.monster? && card.tier == 300 && @deck.cards.where(card_type: "monster", tier: 300).count >= 2
-      redirect_to edit_deck_path(@deck), alert: "300族モンスターは2枚までです" and return
+    if (error = @deck.add_card(card))
+      redirect_to edit_deck_path(@deck), alert: Deck::ADD_CARD_ERRORS.fetch(error) and return
     end
 
-    @deck.cards << card
     redirect_to edit_deck_path(@deck), notice: "#{card.name}を追加しました"
   end
 

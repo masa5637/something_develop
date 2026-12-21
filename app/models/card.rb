@@ -95,6 +95,15 @@ class Card < ApplicationRecord
     end
   end
 
+  # このカードのコピーを作って保存する（画像は同じ blob を付け直す）。
+  # 保存できたかどうかは戻り値の persisted? と errors で確認する。
+  def duplicate
+    copy = dup
+    copy.image.attach(image.blob) if image.attached?
+    copy.save
+    copy
+  end
+
   private
 
   def stats_match_tier

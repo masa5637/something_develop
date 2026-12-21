@@ -2,12 +2,14 @@
 
 one:
   user: one
-  difficulty: MyString
-  status: MyString
-  state: 
+  mode: cpu
+  difficulty: easy
+  status: finished
+  state: {}
 
 two:
   user: two
-  difficulty: MyString
-  status: MyString
-  state: 
+  mode: cpu
+  difficulty: easy
+  status: finished
+  state: {}

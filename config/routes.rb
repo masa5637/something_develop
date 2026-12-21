@@ -57,4 +57,52 @@ Rails.application.routes.draw do
       post :cancel_attack
     end
   end
+  # ---- iOS アプリ用 JSON API（既存の Web のルートは変えずに追加） ----
+  namespace :api, defaults: { format: :json } do
+    namespace :v1 do
+      post   "auth/sign_up",  to: "auth#sign_up"
+      post   "auth/sign_in",  to: "auth#sign_in"
+      delete "auth/sign_out", to: "auth#sign_out"
+
+      get    "me", to: "me#show"
+      delete "me", to: "me#destroy"
+
+      get "rules", to: "rules#show"
+
+      resources :cards, only: [:index, :show, :create, :update, :destroy] do
+        member do
+          post :duplicate
+        end
+      end
+
+      resources :decks, only: [:index, :show, :create, :update, :destroy] do
+        member do
+          post   "cards/:card_id", action: :add_card,    as: :add_card
+          delete "cards/:card_id", action: :remove_card, as: :remove_card
+        end
+      end
+
+      # /games/:id より前に定義する（current や rooms が id として扱われないように）
+      get  "games/current",    to: "games#current"
+      post "games/rooms",      to: "games#create_room"
+      post "games/rooms/join", to: "games#join_room"
+
+      resources :games, only: [:index, :show, :create, :destroy] do
+        member do
+          get  :poll
+          post :play_card
+          post :select_spell
+          post :confirm_spell_target
+          post :cancel_spell
+          post :select_attacker
+          post :confirm_attack_target
+          post :cancel_attack
+          post :attack
+          post :end_turn
+          post :cpu_step
+          post :surrender
+        end
+      end
+    end
+  end
 end
