@@ -6,6 +6,7 @@ enum CardFilter: Hashable { case all, monster, spell }
 /// Tela 11: マイカード.
 struct CardListView: View {
     @Environment(AppState.self) private var app
+    @State private var cardWidth: CGFloat = 110
     @State private var cards: [Card] = []
     @State private var filter: CardFilter = .all
     @State private var loading = true
@@ -24,7 +25,6 @@ struct CardListView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 ScreenTitle(title: "マイカード", subtitle: "\(cards.count)枚のカード", trailing: AnyView(addButton))
-                    .padding(.top, 12)
                 ArcanaSegmented(options: [(.all, "すべて"), (.monster, "モンスター"), (.spell, "魔法")], selection: $filter)
                 if let error { ErrorBanner(message: error) }
                 if loading && cards.isEmpty {
@@ -36,19 +36,21 @@ struct CardListView: View {
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 40)
                 } else {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 10) {
                         ForEach(filtered) { card in
                             NavigationLink(value: card) {
-                                CardView(card: card, width: 106)
+                                CardView(card: card, width: cardWidth)
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 24)
+            .padding(.top, 8)
             .padding(.bottom, 24)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { cardWidth = floor(($0 - 48 - 12) / 3) }
         .refreshable { await load() }
         .arcanaBackground()
         .toolbar(.hidden, for: .navigationBar)
@@ -62,8 +64,8 @@ struct CardListView: View {
     private var addButton: some View {
         Button { creating = true } label: {
             Icon(.plus, size: 18, color: Theme.onGold, lineWidth: 2.2)
-                .frame(width: 36, height: 36)
-                .background(Theme.gold, in: RoundedRectangle(cornerRadius: Theme.radiusButton))
+                .frame(width: 40, height: 40)
+                .background(Theme.gold, in: Circle())
         }
         .accessibilityLabel("カードを作成")
     }
@@ -93,17 +95,17 @@ struct CardDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 ScreenTitle(title: "カード詳細", backLabel: "マイカード", onBack: { dismiss() })
-                    .padding(.top, 12)
                 bigCard
                 if let message { Text(message).font(ArcanaFont.sans(13)).foregroundStyle(Theme.heal) }
                 if let error { ErrorBanner(message: error) }
                 HStack(spacing: 10) {
-                    Button("編集") { editing = true }.buttonStyle(.arcana(.secondary, height: 44))
-                    Button("複製") { Task { await duplicate() } }.buttonStyle(.arcana(.secondary, height: 44))
-                    Button("削除") { confirmDelete = true }.buttonStyle(.arcana(.danger, height: 44))
+                    Button("編集") { editing = true }.buttonStyle(.arcanaSecondary)
+                    Button("複製") { Task { await duplicate() } }.buttonStyle(.arcanaSecondary)
+                    Button("削除") { confirmDelete = true }.buttonStyle(.arcanaDanger)
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 24)
+            .padding(.top, 8)
             .padding(.bottom, 24)
         }
         .arcanaBackground()
@@ -121,16 +123,22 @@ struct CardDetailView: View {
     }
 
     private var bigCard: some View {
-        VStack(spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                CostBadge(cost: card.cost, size: 30)
+                Text("\(card.cost)")
+                    .font(ArcanaFont.number(20, weight: .heavy)).foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(Theme.defense, in: Circle())
+                    .overlay(Circle().strokeBorder(Color(hex: 0xE5F0FF), lineWidth: 1.5))
                 Spacer()
-                Text(card.isMonster ? "モンスター · \(card.tier ?? 0)族" : "魔法")
-                    .font(ArcanaFont.serif(13)).tracking(1)
+                Text(card.isMonster ? "モンスター・\(card.tier ?? 0)族" : "魔法")
+                    .font(ArcanaFont.sans(14, weight: .semibold))
                     .foregroundStyle(card.isSpell ? Theme.arcaneLight : Theme.gold)
             }
-            CardArt(card: card, runeSize: 96).frame(height: 200)
-            Text(card.name).font(ArcanaFont.serif(22)).foregroundStyle(Theme.text)
+            CardArt(card: card, runeSize: 120)
+                .frame(height: 230)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+            Text(card.name).font(ArcanaFont.sans(24, weight: .semibold)).foregroundStyle(Theme.text)
             if card.isMonster {
                 HStack(spacing: 10) {
                     statBox("攻撃力", card.attack ?? 0, Theme.attack)
@@ -146,19 +154,22 @@ struct CardDetailView: View {
             }
         }
         .padding(16)
-        .cardFrame(spell: card.isSpell, cornerLength: 14)
-        .padding(.horizontal, 8)
+        .frame(width: 300)
+        .background(card.isSpell ? Theme.cardBgSpell : Theme.cardBg, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(card.isSpell ? Theme.arcane : Theme.gold, lineWidth: 2))
+        .overlay(CornerMarks(length: 14, inset: 6).stroke(card.isSpell ? Theme.arcaneLight : Theme.gold, lineWidth: 1.4))
+        .frame(maxWidth: .infinity)
     }
 
     private func statBox(_ label: String, _ value: Int, _ color: Color) -> some View {
-        VStack(spacing: 4) {
-            Text(label).font(ArcanaFont.sans(10, weight: .semibold)).tracking(1).foregroundStyle(Theme.muted)
-            Text("\(value)").font(ArcanaFont.number(26, weight: .heavy)).foregroundStyle(color)
+        VStack(spacing: 2) {
+            Text(label).font(ArcanaFont.sans(12, weight: .semibold)).foregroundStyle(Theme.muted)
+            Text("\(value)").font(ArcanaFont.number(28, weight: .heavy)).foregroundStyle(color)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(Theme.statsBg, in: RoundedRectangle(cornerRadius: 3))
-        .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Theme.border, lineWidth: 1))
+        .padding(16)
+        .background(Theme.bg, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.borderSoft, lineWidth: 1))
     }
 
     private func duplicate() async {
@@ -207,32 +218,33 @@ struct CardEditorView: View {
         input.cardType == .monster ? rules.monsterCost(tier: tier) : rules.spellCost(target: input.effectTarget, action: input.effectAction)
     }
     private var statsOK: Bool { (input.attack ?? 0) + (input.defense ?? 0) == tier }
+    private var checkTint: Color { input.cardType == .spell ? Theme.arcane : (statsOK ? Theme.heal : Theme.attack) }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 14) {
                 ScreenTitle(title: existing == nil ? "カードを作成" : "カードを編集", backLabel: "キャンセル", onBack: { dismiss() })
-                    .padding(.top, 12)
 
                 ArcanaSegmented(options: [(CardType.monster, "モンスター"), (.spell, "魔法")], selection: $input.cardType,
                                 accent: input.cardType == .spell ? Theme.arcane : Theme.gold)
                     .disabled(existing != nil)
 
-                HStack(alignment: .top, spacing: 12) {
+                HStack(alignment: .center, spacing: 14) {
                     PhotosPicker(selection: $photo, matching: .images) {
                         ZStack {
                             if let imageData, let ui = UIImage(data: imageData) {
                                 Image(uiImage: ui).resizable().scaledToFill()
                             } else {
-                                VStack(spacing: 4) {
-                                    Icon(.plus, size: 20, color: Theme.gold)
-                                    Text("画像").font(ArcanaFont.sans(10)).foregroundStyle(Theme.muted)
+                                VStack(spacing: 2) {
+                                    Text("＋").font(ArcanaFont.sans(26)).foregroundStyle(Theme.gold)
+                                    Text("画像").font(ArcanaFont.sans(11, weight: .semibold)).foregroundStyle(Theme.muted)
                                 }
                             }
                         }
-                        .frame(width: 76, height: 76)
-                        .clipShape(RoundedRectangle(cornerRadius: Theme.radiusButton))
-                        .overlay(RoundedRectangle(cornerRadius: Theme.radiusButton).strokeBorder(Theme.border, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                        .frame(width: 84, height: 84)
+                        .background(Theme.surface)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.gold.opacity(0.53), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
                     }
                     .accessibilityLabel("画像を選ぶ")
                     ArcanaTextField(label: "カード名", text: $input.name, placeholder: input.cardType == .monster ? "蒼焔のドラゴン" : "雷刃の呪文")
@@ -244,15 +256,15 @@ struct CardEditorView: View {
                     Text(input.cardType == .monster
                          ? (statsOK ? "合計 \(tier) = \(tier)族" : "合計 \((input.attack ?? 0) + (input.defense ?? 0)) / \(tier)族")
                          : rules.describe(target: input.effectTarget, action: input.effectAction, value: input.effectValue))
-                        .font(ArcanaFont.sans(12))
-                        .foregroundStyle(input.cardType == .monster && !statsOK ? Theme.attack : Theme.heal)
+                        .font(ArcanaFont.sans(14, weight: .semibold))
+                        .foregroundStyle(input.cardType == .monster ? (statsOK ? Theme.heal : Theme.attack) : Theme.text)
                     Spacer()
                     Text("\(input.cardType == .monster ? "召喚" : "発動")コスト \(cost)")
-                        .font(ArcanaFont.sans(12, weight: .semibold)).foregroundStyle(Theme.gold)
+                        .font(ArcanaFont.sans(14, weight: .semibold)).foregroundStyle(Theme.gold)
                 }
-                .padding(12)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radiusButton))
-                .overlay(RoundedRectangle(cornerRadius: Theme.radiusButton).strokeBorder(Theme.borderSoft, lineWidth: 1))
+                .padding(14)
+                .background(checkTint.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(checkTint.opacity(0.33), lineWidth: 1))
 
                 if let error { ErrorBanner(message: error) }
 
@@ -264,7 +276,8 @@ struct CardEditorView: View {
                 .buttonStyle(.arcanaPrimary)
                 .disabled(busy || input.name.trimmingCharacters(in: .whitespaces).isEmpty || (input.cardType == .monster && !statsOK))
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 24)
+            .padding(.top, 8)
             .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
@@ -311,7 +324,7 @@ struct CardEditorView: View {
     private func statSlider(label: String, value: Binding<Double>, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(label).font(ArcanaFont.sans(13, weight: .semibold)).foregroundStyle(Theme.text)
+                Text(label).font(ArcanaFont.sans(14, weight: .semibold)).foregroundStyle(Theme.text)
                 Spacer()
                 Text("\(Int(value.wrappedValue))").font(ArcanaFont.number(18, weight: .heavy)).foregroundStyle(color)
             }

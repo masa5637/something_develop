@@ -8,13 +8,13 @@ enum ArcanaButtonKind { case primary, secondary, danger, ghost }
 /// O primário tem a borda de baixo mais grossa, como um botão de jogo de tabuleiro.
 struct ArcanaButtonStyle: ButtonStyle {
     var kind: ArcanaButtonKind = .primary
-    var height: CGFloat = 48
+    var height: CGFloat = 54
     var fullWidth = true
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(ArcanaFont.serif(height < 40 ? 13 : 15))
+            .font(ArcanaFont.serif(height < 40 ? 14 : 17))
             .tracking(1.5)
             .foregroundStyle(foreground)
             .padding(.horizontal, 18)
@@ -59,7 +59,7 @@ struct ArcanaButtonStyle: ButtonStyle {
             case .primary:
                 ZStack(alignment: .bottom) {
                     shape.strokeBorder(Color(hex: 0xE8D9A0), lineWidth: 1)
-                    Rectangle().fill(Theme.goldDark).frame(height: 3)
+                    Rectangle().fill(Color(hex: 0xE8D9A0)).frame(height: 3)
                 }
             case .secondary: shape.strokeBorder(Theme.gold.opacity(0.67), lineWidth: 1)
             case .danger: shape.strokeBorder(Theme.attack.opacity(0.67), lineWidth: 1)
@@ -73,7 +73,7 @@ extension ButtonStyle where Self == ArcanaButtonStyle {
     static var arcanaPrimary: ArcanaButtonStyle { ArcanaButtonStyle(kind: .primary) }
     static var arcanaSecondary: ArcanaButtonStyle { ArcanaButtonStyle(kind: .secondary) }
     static var arcanaDanger: ArcanaButtonStyle { ArcanaButtonStyle(kind: .danger) }
-    static func arcana(_ kind: ArcanaButtonKind, height: CGFloat = 48, fullWidth: Bool = true) -> ArcanaButtonStyle {
+    static func arcana(_ kind: ArcanaButtonKind, height: CGFloat = 54, fullWidth: Bool = true) -> ArcanaButtonStyle {
         ArcanaButtonStyle(kind: kind, height: height, fullWidth: fullWidth)
     }
 }
@@ -161,27 +161,25 @@ struct ScreenTitle: View {
     var trailing: AnyView?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             if let backLabel, let onBack {
                 Button(action: onBack) {
                     HStack(spacing: 2) {
-                        Icon(.back, size: 14, color: Theme.gold)
-                        Text(backLabel).font(ArcanaFont.sans(13, weight: .medium))
+                        Text("‹ " + backLabel).font(ArcanaFont.sans(17))
                     }
                     .foregroundStyle(Theme.gold)
                 }
-                .padding(.bottom, 2)
             }
             HStack(alignment: .center) {
                 Text(title)
-                    .font(ArcanaFont.serif(28))
+                    .font(ArcanaFont.serif(30))
                     .tracking(1)
                     .foregroundStyle(Theme.text)
                 Spacer()
                 trailing
             }
             if let subtitle {
-                Text(subtitle).font(ArcanaFont.sans(12)).foregroundStyle(Theme.muted)
+                Text(subtitle).font(ArcanaFont.sans(14)).foregroundStyle(Theme.muted)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -201,7 +199,7 @@ struct ArcanaTextField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionLabel(label)
+            Text(label).font(ArcanaFont.sans(13, weight: .semibold)).tracking(1).foregroundStyle(Theme.muted)
             Group {
                 if secure {
                     SecureField(placeholder, text: $text)
@@ -216,8 +214,8 @@ struct ArcanaTextField: View {
             .font(ArcanaFont.sans(16))
             .foregroundStyle(Theme.text)
             .tint(Theme.gold)
-            .padding(.horizontal, 14)
-            .frame(height: 50)
+            .padding(.horizontal, 16)
+            .frame(height: 52)
             .background(Theme.input, in: RoundedRectangle(cornerRadius: Theme.radiusButton))
             .overlay(RoundedRectangle(cornerRadius: Theme.radiusButton).strokeBorder(error == nil ? Theme.border : Theme.attack, lineWidth: 1))
             if let error {
@@ -241,18 +239,20 @@ struct ArcanaSegmented<Value: Hashable>: View {
                     withAnimation(.easeOut(duration: 0.15)) { selection = value }
                 } label: {
                     Text(label)
-                        .font(ArcanaFont.sans(13, weight: .semibold))
+                        .font(ArcanaFont.sans(14, weight: .semibold))
                         .foregroundStyle(on ? Theme.onGold : Theme.muted)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 34)
-                        .background(on ? accent : .clear, in: RoundedRectangle(cornerRadius: 3))
+                        .frame(height: 36)
+                        .background(on ? accent : .clear, in: RoundedRectangle(cornerRadius: 5))
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(4)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radiusButton))
-        .overlay(RoundedRectangle(cornerRadius: Theme.radiusButton).strokeBorder(Theme.border, lineWidth: 1))
+        .frame(height: 44)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 5))
+        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.border, lineWidth: 1))
     }
 }
 
@@ -265,12 +265,12 @@ struct Chip: View {
     var body: some View {
         Button(action: action) {
             Text(text)
-                .font(ArcanaFont.sans(13, weight: .semibold))
+                .font(ArcanaFont.sans(14, weight: .semibold))
                 .foregroundStyle(on ? Theme.onGold : Theme.muted)
-                .padding(.horizontal, 14)
-                .frame(height: 34)
+                .padding(.horizontal, 16)
+                .frame(height: 36)
                 .background(on ? accent : Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radiusButton))
-                .overlay(RoundedRectangle(cornerRadius: Theme.radiusButton).strokeBorder(on ? accent : Theme.border, lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: Theme.radiusButton).strokeBorder(on ? .clear : Theme.border, lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
@@ -286,11 +286,11 @@ struct Badge: View {
     var body: some View {
         let color: Color = switch kind { case .ok: Theme.heal; case .ng: Theme.attack; case .neutral: Theme.muted }
         Text(text)
-            .font(ArcanaFont.sans(10, weight: .semibold))
+            .font(ArcanaFont.sans(12, weight: .semibold))
             .foregroundStyle(color)
-            .padding(.horizontal, 8)
-            .frame(height: 20)
-            .background(color.opacity(0.13), in: RoundedRectangle(cornerRadius: 3))
+            .padding(.horizontal, 10)
+            .frame(height: 24)
+            .background(color.opacity(0.13), in: RoundedRectangle(cornerRadius: 4))
     }
 }
 
@@ -299,13 +299,14 @@ struct HPBar: View {
     let value: Int
     let max: Int
     var height: CGFloat = 6
+    var track: Color = Theme.bg
 
     var body: some View {
         let ratio = max > 0 ? Swift.max(0, Swift.min(1, Double(value) / Double(max))) : 0
         let color: Color = ratio <= 0.25 ? Theme.attack : (ratio <= 0.5 ? Theme.gold : Theme.heal)
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Rectangle().fill(Theme.bg)
+                Rectangle().fill(track)
                 Rectangle().fill(color).frame(width: geo.size.width * ratio)
             }
         }

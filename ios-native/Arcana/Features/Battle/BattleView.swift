@@ -65,23 +65,51 @@ private struct BattleBoard: View {
 
     var body: some View {
         GeometryReader { geo in
-            let slotWidth = min(geo.size.height > 760 ? 74 : 62, (geo.size.width - 32 - 4 * 8 - 16) / 5)
-            VStack(spacing: geo.size.height > 760 ? 14 : 8) {
-                topBar
-                PlayerPanel(player: state.opponent!, enemy: true)
-                FieldRow(vm: vm, side: .opponent, monsters: state.opponent!.field, slotWidth: slotWidth,
-                         targetable: opponentTargetable, selectedIndex: nil)
-                logLine
-                FieldRow(vm: vm, side: .me, monsters: state.me!.field, slotWidth: slotWidth,
-                         targetable: state.pending?.spellTarget == "me", selectedIndex: state.pending?.attackerIndex,
-                         attackReady: canSelectAttacker)
-                PlayerPanel(player: state.me!, enemy: false)
-                Spacer(minLength: 0)
-                hintBar
-                HandFan(vm: vm, hand: state.me?.hand ?? [], width: geo.size.width, myTurn: state.myTurn, cardWidth: geo.size.height > 760 ? 112 : 86)
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 4)
+            let tall = geo.size.height > 720
+            let slotWidth = min(64 * (geo.size.width - 32) / 358, (geo.size.width - 32 - 6 - 4 * 8) / 5)
+                VStack(spacing: 0) {
+                    topBar
+                    Color.clear.frame(height: 18)
+                    PlayerPanel(player: state.opponent!, enemy: true)
+                    HStack(spacing: -5) {
+                        Spacer()
+                        ForEach(0..<min(state.opponent!.handCount, 7), id: \.self) { _ in
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(LinearGradient(colors: [Color(hex: 0x4A3A80), Theme.surface2], startPoint: .top, endPoint: .bottom))
+                                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Theme.gold.opacity(0.53), lineWidth: 1))
+                                .frame(width: 14, height: 20)
+                        }
+                        Color.clear.frame(width: 11, height: 1)
+                    }
+                    .frame(height: 20)
+                    .padding(.top, 8)
+                    .accessibilityHidden(true)
+                    FieldRow(vm: vm, side: .opponent, monsters: state.opponent!.field, slotWidth: slotWidth,
+                             targetable: opponentTargetable, selectedIndex: nil)
+                    Spacer(minLength: 10).frame(maxHeight: 39)
+                    logLine
+                    Spacer(minLength: 10).frame(maxHeight: 17)
+                    FieldRow(vm: vm, side: .me, monsters: state.me!.field, slotWidth: slotWidth,
+                             targetable: state.pending?.spellTarget == "me", selectedIndex: state.pending?.attackerIndex,
+                             attackReady: canSelectAttacker)
+                    Color.clear.frame(height: 13)
+                    PlayerPanel(player: state.me!, enemy: false)
+                    Spacer(minLength: 6)
+                    hintBar
+                    HandFan(vm: vm, hand: state.me?.hand ?? [], width: geo.size.width, myTurn: state.myTurn,
+                            cardWidth: tall ? 110 : 90)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 6)
+                .frame(width: geo.size.width, height: geo.size.height)
+                .background(alignment: .top) {
+                    // Chão da arena: brilho roxo fraco atrás dos campos (só na batalha).
+                    Ellipse()
+                        .fill(RadialGradient(colors: [Color(hex: 0x3A2A70, alpha: 0.27), .clear], center: .center, startRadius: 0, endRadius: 300))
+                        .frame(width: 600, height: 300)
+                        .offset(y: tall ? 180 : 140)
+                        .allowsHitTesting(false)
+                }
         }
     }
 
@@ -94,23 +122,34 @@ private struct BattleBoard: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 8) {
+        let canEnd = state.myTurn && !vm.busy && !vm.animating
+        return HStack(spacing: 6) {
             Text(state.myTurn ? "あなたのターン" : "相手のターン")
-                .font(ArcanaFont.sans(13, weight: .bold))
+                .font(ArcanaFont.sans(13, weight: .semibold))
                 .foregroundStyle(state.myTurn ? Theme.onGold : .white)
-                .padding(.horizontal, 12)
-                .frame(height: 32)
-                .background(state.myTurn ? Theme.gold : Color(hex: 0xA2453D), in: RoundedRectangle(cornerRadius: Theme.radiusButton))
+                .padding(.horizontal, 14)
+                .frame(height: 30)
+                .background(state.myTurn ? Theme.gold : Color(hex: 0xA2453D), in: RoundedRectangle(cornerRadius: 4))
             Text("ターン \(state.turnCount ?? 1)").font(ArcanaFont.sans(12)).foregroundStyle(Theme.muted)
+                .padding(.leading, 9)
             Spacer()
-            Button("降参") { confirmSurrender = true }
-                .buttonStyle(.arcana(.danger, height: 32, fullWidth: false))
-            Button("ターン終了") {
+            Button { confirmSurrender = true } label: {
+                Text("降参").font(ArcanaFont.sans(13, weight: .semibold)).foregroundStyle(Theme.attack)
+                    .frame(width: 56, height: 30)
+                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.attack.opacity(0.67), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            Button {
                 vm.selectedHandCard = nil
                 Task { await vm.perform(.endTurn) }
+            } label: {
+                Text("ターン終了").font(ArcanaFont.sans(13, weight: .semibold))
+                    .foregroundStyle(canEnd ? Theme.onGold : Theme.dim)
+                    .frame(width: 82, height: 30)
+                    .background(canEnd ? Theme.gold : Theme.surface2, in: RoundedRectangle(cornerRadius: 5))
             }
-            .buttonStyle(.arcana(.primary, height: 32, fullWidth: false))
-            .disabled(!state.myTurn || vm.busy || vm.animating)
+            .buttonStyle(.plain)
+            .disabled(!canEnd)
         }
     }
 
@@ -122,9 +161,10 @@ private struct BattleBoard: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity)
+                .padding(.horizontal, 10)
                 .frame(height: 30)
-                .background(Theme.bg.opacity(0.7), in: RoundedRectangle(cornerRadius: Theme.radiusButton))
-                .overlay(RoundedRectangle(cornerRadius: Theme.radiusButton).strokeBorder(Theme.borderSoft, lineWidth: 1))
+                .background(Theme.bgDeep.opacity(0.8), in: RoundedRectangle(cornerRadius: 4))
+                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.borderSoft, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("バトルログ: \(state.log?.last ?? "")")
@@ -144,10 +184,16 @@ private struct BattleBoard: View {
                 Text(entry.playable
                      ? (entry.card.isMonster ? "タップで召喚（コスト\(entry.card.cost)）" : "タップで発動（コスト\(entry.card.cost)）")
                      : "コストが足りません（必要 \(entry.card.cost)）")
+                    .font(ArcanaFont.sans(13, weight: .semibold))
+                    .foregroundStyle(entry.playable ? Theme.onGold : Theme.muted)
+                    .padding(.horizontal, 12)
+                    .frame(height: 28)
+                    .background(entry.playable ? Theme.gold : Theme.surface2, in: RoundedRectangle(cornerRadius: 4))
             }
-            .buttonStyle(.arcana(entry.playable ? .primary : .ghost, height: 34, fullWidth: false))
+            .buttonStyle(.plain)
             .disabled(!entry.playable)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+            .padding(.leading, -6)
         } else if state.myTurn, state.canAttackThisTurn == false {
             hint(text: "先攻の1ターン目は攻撃できません", cancel: false)
         } else if !state.myTurn {
@@ -159,11 +205,16 @@ private struct BattleBoard: View {
 
     private func hint(text: String, cancel: Bool) -> some View {
         HStack {
-            Text(text).font(ArcanaFont.sans(12)).foregroundStyle(Theme.muted)
+            Text(text).font(ArcanaFont.sans(13, weight: cancel ? .semibold : .regular))
+                .foregroundStyle(cancel ? Theme.goldLight : Theme.muted)
             Spacer()
             if cancel {
-                Button("キャンセル") { Task { await vm.cancelPending() } }
-                    .buttonStyle(.arcana(.secondary, height: 30, fullWidth: false))
+                Button { Task { await vm.cancelPending() } } label: {
+                    Text("キャンセル").font(ArcanaFont.sans(13, weight: .semibold)).foregroundStyle(Theme.gold)
+                        .padding(.horizontal, 12).frame(height: 28)
+                        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.gold.opacity(0.67), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
             }
         }
         .frame(height: 34)
@@ -175,27 +226,46 @@ private struct PlayerPanel: View {
     let enemy: Bool
 
     var body: some View {
-        HStack(spacing: 12) {
-            Avatar(label: player.avatarLabel, enemy: enemy, size: 44)
-            VStack(alignment: .leading, spacing: 5) {
-                HStack {
-                    Text(player.name).font(ArcanaFont.serif(15)).foregroundStyle(Theme.text).lineLimit(1)
+        let accent = enemy ? Theme.attack : Theme.gold
+        let ratio = player.maxHp > 0 ? max(0, min(1, Double(player.hp) / Double(player.maxHp))) : 0
+        let hpColor: Color = ratio <= 0.25 ? Theme.attack : (ratio <= 0.5 ? Theme.gold : Theme.heal)
+        return HStack(alignment: .top, spacing: 12) {
+            Text(player.avatarLabel)
+                .font(ArcanaFont.serif(20)).foregroundStyle(.white)
+                .frame(width: 48, height: 48)
+                .background(LinearGradient(colors: [accent, Theme.borderSoft], startPoint: .top, endPoint: .bottom), in: Circle())
+                .overlay(Circle().strokeBorder(accent, lineWidth: 2))
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(player.name).font(ArcanaFont.sans(14, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1)
                     Spacer()
                     Text(verbatim: "\(player.hp) / \(player.maxHp)")
-                        .font(ArcanaFont.number(14, weight: .bold))
-                        .foregroundStyle(Theme.heal)
+                        .font(ArcanaFont.number(13, weight: .bold))
+                        .foregroundStyle(hpColor)
                         .contentTransition(.numericText())
                 }
-                HPBar(value: player.hp, max: player.maxHp, height: 7)
+                .frame(height: 21)
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Theme.bgDeep).overlay(Capsule().strokeBorder(Theme.borderSoft, lineWidth: 1))
+                        Capsule().fill(LinearGradient(colors: [hpColor, hpColor.opacity(0.67)], startPoint: .leading, endPoint: .trailing))
+                            .frame(width: geo.size.width * ratio)
+                    }
+                }
+                .frame(height: 10)
+                .padding(.top, 1)
+                .animation(.easeOut(duration: 0.4), value: player.hp)
                 HStack(spacing: 6) {
                     CostPips(cost: player.cost, max: player.maxCost)
                     Spacer()
                     Text("コスト \(player.cost)　山札 \(player.deckCount)　手札 \(player.handCount)")
-                        .font(ArcanaFont.sans(10)).foregroundStyle(Theme.muted)
+                        .font(ArcanaFont.sans(11)).foregroundStyle(Theme.muted)
                         .lineLimit(1).minimumScaleFactor(0.8)
                 }
+                .padding(.top, 7)
             }
         }
+        .frame(height: 54, alignment: .top)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(player.name)、HP \(player.hp)、コスト \(player.cost)、山札 \(player.deckCount)、手札 \(player.handCount)")
     }
@@ -208,11 +278,9 @@ private struct CostPips: View {
     var body: some View {
         HStack(spacing: 2) {
             ForEach(0..<max, id: \.self) { i in
-                Rectangle()
+                GemStar()
                     .fill(i < cost ? Theme.defense : Theme.borderSoft)
-                    .frame(width: 7, height: 10)
-                    .rotationEffect(.degrees(45))
-                    .scaleEffect(0.75)
+                    .frame(width: 12, height: 12)
             }
         }
     }
@@ -226,6 +294,7 @@ private struct FieldRow: View {
     var targetable: Bool
     var selectedIndex: Int?
     var attackReady = false
+    private var zone: Color { side == .me ? Theme.gold : Theme.attack }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -254,14 +323,16 @@ private struct FieldRow: View {
                         }
                         .accessibilityAddTraits(.isButton)
                 } else {
-                    EmptySlot(width: slotWidth)
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(Theme.border.opacity(0.53), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                        .frame(width: slotWidth, height: slotWidth * 90 / 64)
                 }
             }
         }
-        .padding(8)
+        .padding(.vertical, 7)
         .frame(maxWidth: .infinity)
-        .background(Color(hex: 0x15121F), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.borderSoft, lineWidth: 1))
+        .background(zone.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(zone.opacity(0.2), lineWidth: 1))
     }
 }
 
@@ -275,23 +346,23 @@ private struct HandFan: View {
 
     var body: some View {
         let count = max(hand.count, 1)
-        let step = min(cardWidth + 6, (width - 56 - cardWidth) / CGFloat(max(count - 1, 1)))
+        let step = min(cardWidth * 0.7, (width - 8 - cardWidth) / CGFloat(max(count - 1, 1)))
         ZStack {
             ForEach(Array(hand.enumerated()), id: \.element.id) { i, entry in
                 let center = CGFloat(count - 1) / 2
                 let offset = CGFloat(i) - center
                 let selected = vm.selectedHandCard == entry.card.id
                 CardView(card: entry.card, width: cardWidth, highlighted: selected, dimmed: myTurn && !entry.playable && !selected)
-                    .shadow(color: selected ? Theme.gold.opacity(0.35) : .black.opacity(0.5), radius: selected ? 10 : 4, y: 2)
-                    .rotationEffect(.degrees(selected ? 0 : Double(offset) * 4), anchor: .bottom)
-                    .offset(x: offset * step, y: selected ? -26 : abs(offset) * 6)
+                    .shadow(color: selected ? Theme.gold.opacity(0.45) : .black.opacity(0.5), radius: selected ? 14 : 4, y: 2)
+                    .rotationEffect(.degrees(Double(offset) * (count > 5 ? 4 : 5)))
+                    .offset(x: offset * step, y: (selected ? -22 : 0) + offset * offset * 3)
                     .zIndex(selected ? 10 : Double(i))
                     .onTapGesture { Task { await vm.tapHandCard(entry) } }
                     .accessibilityAddTraits(.isButton)
                     .accessibilityHint(entry.playable ? "2回タップで使う" : "コストが足りません")
             }
         }
-        .frame(height: cardWidth * 156 / 110 + 20)
+        .frame(height: cardWidth * 156 / 110 + 24)
         .frame(maxWidth: .infinity)
         .animation(.spring(duration: 0.3), value: vm.selectedHandCard)
         .animation(.spring(duration: 0.35), value: hand.map(\.id))
@@ -351,5 +422,22 @@ private struct ResultOverlay: View {
         }
         .onAppear { withAnimation(.spring(duration: 0.6).delay(0.2)) { appear = true } }
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// Estrela de 4 pontas das gemas de custo (igual ao FigCraft: 4 pontas, raio interno 45%).
+nonisolated struct GemStar: Shape {
+    func path(in rect: CGRect) -> Path {
+        let c = CGPoint(x: rect.midX, y: rect.midY)
+        let r = min(rect.width, rect.height) / 2
+        var p = Path()
+        for i in 0..<8 {
+            let a = -Double.pi / 2 + Double(i) * Double.pi / 4
+            let rr = i.isMultiple(of: 2) ? r : r * 0.45
+            let pt = CGPoint(x: c.x + rr * cos(a), y: c.y + rr * sin(a))
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        p.closeSubpath()
+        return p
     }
 }

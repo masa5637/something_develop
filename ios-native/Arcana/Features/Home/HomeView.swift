@@ -10,19 +10,21 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("ようこそ、召喚師").font(ArcanaFont.sans(12)).foregroundStyle(Theme.muted)
-                        Text(app.user?.displayName ?? "").font(ArcanaFont.serif(26)).foregroundStyle(Theme.text)
+                        Text("ようこそ、召喚師").font(ArcanaFont.sans(14)).foregroundStyle(Theme.muted)
+                        Text(app.user?.displayName ?? "").font(ArcanaFont.sans(28, weight: .semibold)).foregroundStyle(Theme.text)
+                            .lineLimit(1).minimumScaleFactor(0.7)
                     }
-                    Spacer()
+                    Spacer(minLength: 0)
                     Button { app.selectedTab = .settings } label: {
-                        Avatar(label: String(app.user?.displayName.prefix(1) ?? "ア"), size: 38)
+                        Text(String(app.user?.displayName.prefix(1) ?? "ア"))
+                            .font(ArcanaFont.serif(20)).foregroundStyle(Theme.onGold)
+                            .frame(width: 48, height: 48).background(Theme.gold, in: Circle())
                     }
                     .accessibilityLabel("設定")
                 }
-                .padding(.top, 12)
 
                 if let error { ErrorBanner(message: error) }
 
@@ -32,27 +34,25 @@ struct HomeView: View {
 
                 battleHero
 
-                HStack(spacing: 10) {
-                    stat(title: "マイカード", value: "\(cardCount)", unit: "枚") { app.selectedTab = .cards }
+                HStack(spacing: 12) {
+                    stat(title: "マイカード", text: "\(cardCount) 枚", serif: false) { app.selectedTab = .cards }
                         .frame(maxWidth: .infinity)
-                    stat(title: "マイデッキ", value: "\(deckCount)", unit: "個") { app.selectedTab = .decks }
-                        .frame(width: 128)
+                    stat(title: "マイデッキ", text: "\(deckCount) 個", serif: true) { app.selectedTab = .decks }
+                        .frame(width: 118)
                 }
 
-                SectionLabel("最近の対戦").padding(.top, 8)
+                Text("最近の対戦").font(ArcanaFont.serif(17)).tracking(1).foregroundStyle(Theme.text)
                 if recent.isEmpty {
                     Text("まだ対戦の記録がありません").font(ArcanaFont.sans(13)).foregroundStyle(Theme.dim).panel()
                 } else {
-                    VStack(spacing: 0) {
-                        ForEach(Array(recent.prefix(5).enumerated()), id: \.element.id) { i, game in
-                            if i > 0 { Rectangle().fill(Theme.borderSoft).frame(height: 1) }
-                            recentRow(game)
-                        }
+                    VStack(spacing: 12) {
+                        ForEach(recent.prefix(5)) { game in recentRow(game) }
                     }
-                    .panel(padding: 0)
+                    .panel()
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 24)
+            .padding(.top, 8)
             .padding(.bottom, 24)
         }
         .refreshable { await load() }
@@ -63,68 +63,72 @@ struct HomeView: View {
 
     private var battleHero: some View {
         Button { app.selectedTab = .battle } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("対戦する").font(ArcanaFont.serif(24)).foregroundStyle(Theme.goldLight)
-                Text("CPU対戦・オンライン対戦").font(ArcanaFont.sans(12)).foregroundStyle(Theme.muted)
-                HStack {
-                    Spacer()
-                    Icon(.chevron, size: 18, color: Theme.gold)
+            HStack(spacing: 18) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("対戦する").font(ArcanaFont.sans(26, weight: .semibold)).foregroundStyle(Theme.goldLight)
+                    Text("CPU対戦・オンライン対戦").font(ArcanaFont.sans(13)).foregroundStyle(Theme.muted)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text("›").font(ArcanaFont.serif(34)).foregroundStyle(Theme.goldLight)
             }
-            .padding(.vertical, 8)
+            .padding(.horizontal, 24)
+            .frame(maxWidth: .infinity, minHeight: 120, maxHeight: 120)
             .background(alignment: .trailing) {
                 Text("戦")
                     .font(ArcanaFont.serif(120))
                     .foregroundStyle(Theme.gold.opacity(0.1))
                     .fixedSize()
-                    .offset(x: 6)
+                    .offset(x: 2)
                     .accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .clipped()
-            .panel(hero: true, padding: 18, fill: Theme.cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .background(Theme.cardBg, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.gold, lineWidth: 1.5))
+            .overlay(CornerMarks(length: 12, inset: 5).stroke(Theme.gold.opacity(0.6), lineWidth: 1.2))
         }
         .buttonStyle(.plain)
     }
 
     private func resumeBanner(_ game: GameState) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 3) {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(game.isWaiting ? "相手を待っている部屋があります" : "対戦中のゲームがあります")
-                    .font(ArcanaFont.sans(13, weight: .semibold)).foregroundStyle(Theme.text)
-                Text(game.mode == "cpu" ? "CPU対戦 · ターン\(game.turnCount ?? 1)" : "オンライン対戦")
-                    .font(ArcanaFont.sans(11)).foregroundStyle(Theme.muted)
+                    .font(ArcanaFont.sans(15, weight: .semibold)).foregroundStyle(Theme.text)
+                Text(game.mode == "cpu" ? "CPU対戦・ターン \(game.turnCount ?? 1)" : "オンライン対戦")
+                    .font(ArcanaFont.sans(12)).foregroundStyle(Theme.muted)
             }
-            Spacer()
-            Button("再開する") { app.activeGameId = game.id }
-                .buttonStyle(.arcana(.primary, height: 34, fullWidth: false))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button { app.activeGameId = game.id } label: {
+                Text("再開する").font(ArcanaFont.sans(14, weight: .semibold)).foregroundStyle(Theme.onGold)
+                    .padding(.horizontal, 16).frame(height: 36)
+                    .background(Theme.gold, in: RoundedRectangle(cornerRadius: 4))
+            }
+            .buttonStyle(.plain)
         }
-        .panel(padding: 14, fill: Theme.surface2)
+        .padding(16)
+        .background(Color(hex: 0x221B40), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.arcane.opacity(0.53), lineWidth: 1))
     }
 
-    private func stat(title: String, value: String, unit: String, action: @escaping () -> Void) -> some View {
+    private func stat(title: String, text: String, serif: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(ArcanaFont.serif(14)).foregroundStyle(Theme.text)
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(value).font(ArcanaFont.number(22)).foregroundStyle(Theme.goldLight)
-                    Text(unit).font(ArcanaFont.sans(11)).foregroundStyle(Theme.muted)
-                }
+                Text(title).font(serif ? ArcanaFont.serif(15) : ArcanaFont.sans(15, weight: .semibold))
+                    .tracking(serif ? 1 : 0).foregroundStyle(Theme.text)
+                Text(text).font(ArcanaFont.sans(13)).foregroundStyle(Theme.muted)
             }
-            .panel(padding: 14)
+            .panel()
         }
         .buttonStyle(.plain)
     }
 
     private func recentRow(_ game: GameSummary) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Badge(game.won ? "勝利" : "敗北", kind: game.won ? .ok : .ng)
-            Text(title(for: game)).font(ArcanaFont.sans(13)).foregroundStyle(Theme.text)
-            Spacer()
-            Text(shortDate(game.finishedAt)).font(ArcanaFont.number(12, weight: .regular)).foregroundStyle(Theme.dim)
+            Text(title(for: game)).font(ArcanaFont.sans(15)).foregroundStyle(Theme.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(shortDate(game.finishedAt)).font(ArcanaFont.sans(12)).foregroundStyle(Theme.dim)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
     }
 
     private func title(for game: GameSummary) -> String {

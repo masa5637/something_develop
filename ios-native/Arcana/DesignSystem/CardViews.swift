@@ -4,6 +4,7 @@ import SwiftUI
 struct CardArt: View {
     let card: Card
     var runeSize: CGFloat = 34
+    var outlined = true
 
     var body: some View {
         ZStack {
@@ -22,7 +23,7 @@ struct CardArt: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 2))
-        .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder((card.isSpell ? Theme.arcane : Theme.gold).opacity(0.3), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder((card.isSpell ? Theme.arcane : Theme.gold).opacity(outlined ? 0.3 : 0), lineWidth: 1))
     }
 
     private var rune: some View {
@@ -58,7 +59,20 @@ struct CardFrame: ViewModifier {
     }
 }
 
+/// Moldura da carta do campo (64 × 90): cantos de 5, filete interno, sem cantoneiras.
+struct FieldFrame: ViewModifier {
+    var highlighted = false
+    func body(content: Content) -> some View {
+        content
+            .background(Theme.cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 5))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(highlighted ? Theme.goldLight : Theme.cardInk, lineWidth: 2))
+            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Theme.gold.opacity(0.33), lineWidth: 1).padding(2.5))
+    }
+}
+
 extension View {
+    func fieldFrame(highlighted: Bool = false) -> some View { modifier(FieldFrame(highlighted: highlighted)) }
     func cardFrame(spell: Bool, cornerLength: CGFloat = 8, highlighted: Bool = false) -> some View {
         modifier(CardFrame(spell: spell, cornerLength: cornerLength, highlighted: highlighted))
     }
@@ -84,9 +98,9 @@ struct StatPair: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            Icon(.sword, size: size * 1.15, color: Theme.attack, lineWidth: 2.2)
+            Icon(.sword, size: size * 0.95, color: Theme.attack, lineWidth: 2.2)
             Text("\(attack)").foregroundStyle(Theme.attack)
-            Spacer(minLength: 4)
+            Color.clear.frame(width: size * 0.67, height: 1)
             Icon(.shield, size: size * 0.85, color: Theme.defense)
             Text("\(defense)").foregroundStyle(Theme.defense)
         }
@@ -111,27 +125,29 @@ struct CardView: View {
                 CostBadge(cost: card.cost, size: 20 * s)
                 Spacer()
                 Text(card.isMonster ? "\(card.tier ?? 0)族" : "魔法")
-                    .font(ArcanaFont.serif(9 * s))
+                    .font(ArcanaFont.serif(10 * s))
                     .tracking(1)
                     .foregroundStyle(card.isSpell ? Theme.arcaneLight : Theme.gold.opacity(0.8))
             }
-            CardArt(card: card, runeSize: 32 * s)
-                .frame(height: (card.isSpell ? 58 : 64) * s)
+            .frame(height: 20 * s)
+            CardArt(card: card, runeSize: (card.isSpell ? 30 : 34) * s)
+                .frame(height: (card.isSpell ? 58 : 66) * s)
             Text(card.name)
-                .font(ArcanaFont.serif(10.5 * s))
+                .font(ArcanaFont.serif(11 * s))
                 .foregroundStyle(Theme.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             if card.isMonster {
-                StatPair(attack: card.attack ?? 0, defense: card.defense ?? 0, size: 11 * s)
-                    .padding(.horizontal, 6 * s)
-                    .frame(height: 22 * s)
+                StatPair(attack: card.attack ?? 0, defense: card.defense ?? 0, size: 12 * s)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 24 * s)
                     .background(Theme.statsBg, in: RoundedRectangle(cornerRadius: 2))
                     .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(Theme.border, lineWidth: 1))
             } else {
                 Text(card.effectDescription ?? "")
-                    .font(ArcanaFont.sans(8 * s))
-                    .foregroundStyle(Theme.muted)
+                    .font(ArcanaFont.sans(9 * s))
+                    .lineSpacing(1.5 * s)
+                    .foregroundStyle(Color(hex: 0xC9C0DD))
                     .multilineTextAlignment(.center)
                     .lineLimit(3)
                     .minimumScaleFactor(0.7)
@@ -141,7 +157,7 @@ struct CardView: View {
         .padding(6 * s)
         .frame(width: width, height: width * 156 / 110)
         .cardFrame(spell: card.isSpell, cornerLength: 8 * s, highlighted: highlighted)
-        .opacity(dimmed ? 0.45 : 1)
+        .saturation(dimmed ? 0.45 : 1).brightness(dimmed ? -0.12 : 0)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
     }
@@ -165,21 +181,21 @@ struct FieldCardView: View {
 
     var body: some View {
         VStack(spacing: 3 * s) {
-            CardArt(card: monster.card, runeSize: 24 * s)
-                .frame(height: 38 * s)
+            CardArt(card: monster.card, runeSize: 22 * s, outlined: false)
+                .frame(height: 40 * s)
             Text("ATK \(monster.atk)")
-                .font(ArcanaFont.number(10 * s, weight: .heavy))
-                .foregroundStyle(monster.atk > monster.baseAtk ? Theme.goldLight : (monster.atk < monster.baseAtk ? Theme.muted : Theme.attack))
+                .font(ArcanaFont.number(11 * s, weight: .heavy))
+                .foregroundStyle(monster.atk > monster.baseAtk ? Theme.goldLight : (monster.atk < monster.baseAtk ? Theme.muted : Color(hex: 0xF08A80)))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            HPBar(value: monster.currentHp, max: monster.maxHp, height: 4 * s)
+            HPBar(value: monster.currentHp, max: monster.maxHp, height: 5 * s, track: Color(hex: 0x0F0E15))
             Text("\(monster.currentHp)")
-                .font(ArcanaFont.number(9.5 * s, weight: .bold))
-                .foregroundStyle(Theme.text)
+                .font(ArcanaFont.number(10 * s, weight: .bold))
+                .foregroundStyle(Color(hex: 0xBFE8D0))
         }
-        .padding(5 * s)
+        .padding(4 * s)
         .frame(width: width, height: width * 90 / 64)
-        .cardFrame(spell: false, cornerLength: 0, highlighted: selected)
+        .fieldFrame(highlighted: selected)
         .overlay {
             if targetable {
                 RoundedRectangle(cornerRadius: Theme.radiusCard)
@@ -214,7 +230,7 @@ struct PulseModifier: ViewModifier {
 struct EmptySlot: View {
     var width: CGFloat = 64
     var body: some View {
-        RoundedRectangle(cornerRadius: Theme.radiusCard)
+        RoundedRectangle(cornerRadius: 5)
             .strokeBorder(Theme.border.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
             .frame(width: width, height: width * 90 / 64)
     }

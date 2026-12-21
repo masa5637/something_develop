@@ -9,7 +9,7 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                ScreenTitle(title: "設定").padding(.top, 12)
+                ScreenTitle(title: "設定")
 
                 HStack(spacing: 12) {
                     Avatar(label: String(app.user?.displayName.prefix(1) ?? "ア"), size: 44)
@@ -63,7 +63,8 @@ struct SettingsView: View {
                 Button("アカウントを削除") { showDelete = true }
                     .buttonStyle(.arcanaDanger)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 24)
+            .padding(.top, 8)
             .padding(.bottom, 24)
         }
         .arcanaBackground()

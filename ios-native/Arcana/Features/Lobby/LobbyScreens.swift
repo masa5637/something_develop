@@ -8,22 +8,23 @@ struct BattleModeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                ScreenTitle(title: "対戦", subtitle: "対戦モードを選択").padding(.top, 12)
+            VStack(alignment: .leading, spacing: 18) {
+                ScreenTitle(title: "対戦", subtitle: "対戦モードを選択")
                 NavigationLink(value: LobbyRoute.cpu) {
-                    modeRow(rune: "機", title: "CPU対戦", detail: "難易度を選んでCPUと戦う")
+                    modeRow(rune: "機", title: "CPU対戦", detail: "難易度を選んでCPUと戦う", accent: Theme.defense)
                 }
                 NavigationLink(value: LobbyRoute.online) {
-                    modeRow(rune: "対", title: "オンライン対戦", detail: "部屋を作ってコードで招待")
+                    modeRow(rune: "対", title: "オンライン対戦", detail: "部屋を作ってコードで招待", accent: Theme.arcane)
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    SectionLabel("デッキのルール")
+                    Text("デッキのルール").font(ArcanaFont.serif(14)).tracking(1).foregroundStyle(Theme.gold)
                     Text("\(app.rules.deck.maxCards)枚以内・モンスター\(app.rules.deck.minMonster)枚以上・魔法\(app.rules.deck.minSpell)枚以上・300族は\(app.rules.deck.maxTier300)枚まで")
-                        .font(ArcanaFont.sans(12)).foregroundStyle(Theme.muted)
+                        .font(ArcanaFont.sans(13)).foregroundStyle(Theme.muted)
                 }
-                .panel()
+                .panel(fill: Color(hex: 0x141226))
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 24)
+            .padding(.top, 8)
         }
         .buttonStyle(.plain)
         .arcanaBackground()
@@ -36,22 +37,24 @@ struct BattleModeView: View {
         }
     }
 
-    private func modeRow(rune: String, title: String, detail: String) -> some View {
-        HStack(spacing: 14) {
+    private func modeRow(rune: String, title: String, detail: String, accent: Color) -> some View {
+        HStack(spacing: 16) {
             Text(rune)
-                .font(ArcanaFont.serif(24))
-                .foregroundStyle(Theme.goldLight)
-                .frame(width: 52, height: 52)
-                .background(Theme.artBg, in: RoundedRectangle(cornerRadius: Theme.radiusButton))
-                .overlay(RoundedRectangle(cornerRadius: Theme.radiusButton).strokeBorder(Theme.gold.opacity(0.4), lineWidth: 1))
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(ArcanaFont.serif(17)).foregroundStyle(Theme.text)
-                Text(detail).font(ArcanaFont.sans(12)).foregroundStyle(Theme.muted)
+                .font(ArcanaFont.serif(30))
+                .foregroundStyle(.white)
+                .frame(width: 64, height: 64)
+                .background(LinearGradient(colors: [accent, Theme.borderSoft], startPoint: .top, endPoint: .bottom),
+                            in: RoundedRectangle(cornerRadius: 8))
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).font(ArcanaFont.sans(19, weight: .semibold)).foregroundStyle(Theme.text)
+                Text(detail).font(ArcanaFont.sans(13)).foregroundStyle(Theme.muted)
             }
-            Spacer()
-            Icon(.chevron, size: 16, color: Theme.gold)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text("›").font(ArcanaFont.sans(28)).foregroundStyle(Theme.gold)
         }
-        .panel(padding: 14)
+        .padding(20)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(accent.opacity(0.4), lineWidth: 1.5))
     }
 }
 
@@ -62,17 +65,29 @@ struct DeckPicker: View {
     let rules: Rules
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 14) {
             ForEach(decks) { deck in
+                let on = selection == deck.id
                 Button { selection = deck.id } label: {
                     HStack(spacing: 12) {
                         ZStack {
-                            Circle().strokeBorder(selection == deck.id ? Theme.gold : Theme.border, lineWidth: 1.5)
-                            if selection == deck.id { Circle().fill(Theme.gold).padding(5) }
+                            Circle().strokeBorder(on ? Theme.gold : Theme.dim, lineWidth: 2)
+                            if on { Circle().fill(Theme.gold).frame(width: 10, height: 10) }
                         }
-                        .frame(width: 20, height: 20)
-                        DeckRow(deck: deck, rules: rules, selected: selection == deck.id)
+                        .frame(width: 22, height: 22)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(deck.name).font(ArcanaFont.sans(16, weight: .semibold))
+                                .foregroundStyle(deck.validForBattle ? Theme.text : Theme.dim)
+                            Text("\(deck.totalCount) / \(rules.deck.maxCards)枚").font(ArcanaFont.sans(12)).foregroundStyle(Theme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Badge(deck.validForBattle ? "バトル可" : "条件未達", kind: deck.validForBattle ? .ok : .ng)
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
+                    .background(on ? Theme.surface2 : Theme.surface, in: RoundedRectangle(cornerRadius: 5))
+                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(on ? Theme.gold : Theme.borderSoft, lineWidth: on ? 1.5 : 1))
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
@@ -92,13 +107,14 @@ struct CPUSetupView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                ScreenTitle(title: "CPU対戦", backLabel: "対戦", onBack: { dismiss() }).padding(.top, 12)
+            VStack(alignment: .leading, spacing: 14) {
+                ScreenTitle(title: "CPU対戦", backLabel: "対戦", onBack: { dismiss() })
                 SectionLabel("難易度")
                 ArcanaSegmented(options: app.rules.difficulties.map { ($0.key, $0.label) }, selection: $difficulty)
                 SectionLabel("使用するデッキ")
                 DeckPicker(decks: decks, selection: $deckId, rules: app.rules)
                 if let error { ErrorBanner(message: error) }
+                Color.clear.frame(height: 20)
                 Button {
                     Task { await start() }
                 } label: {
@@ -107,7 +123,8 @@ struct CPUSetupView: View {
                 .buttonStyle(.arcanaPrimary)
                 .disabled(deckId == nil || busy)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 24)
+            .padding(.top, 8)
             .padding(.bottom, 24)
         }
         .arcanaBackground()
@@ -147,9 +164,8 @@ struct OnlineLobbyView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 14) {
                 ScreenTitle(title: "オンライン対戦", backLabel: waiting == nil ? "対戦" : "キャンセル", onBack: { Task { await back() } })
-                    .padding(.top, 12)
                 if let waiting {
                     WaitingRoomView(game: waiting) { Task { await closeRoom() } }
                 } else {
@@ -159,9 +175,10 @@ struct OnlineLobbyView: View {
                     DeckPicker(decks: decks, selection: $deckId, rules: app.rules)
                     if mode == 0 {
                         Text("作成するとルームコードが表示されます。相手にコードを伝えてください。")
-                            .font(ArcanaFont.sans(12)).foregroundStyle(Theme.muted)
+                            .font(ArcanaFont.sans(13)).foregroundStyle(Theme.muted)
                     }
                     if let error { ErrorBanner(message: error) }
+                    Color.clear.frame(height: mode == 0 ? 40 : 10)
                     Button {
                         Task { await submit() }
                     } label: {
@@ -171,7 +188,8 @@ struct OnlineLobbyView: View {
                     .disabled(deckId == nil || busy || (mode == 1 && code.count != 4))
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 24)
+            .padding(.top, 8)
             .padding(.bottom, 24)
         }
         .arcanaBackground()
@@ -200,14 +218,15 @@ struct OnlineLobbyView: View {
                     ForEach(0..<4, id: \.self) { i in
                         let chars = Array(code)
                         Text(i < chars.count ? String(chars[i]) : "")
-                            .font(ArcanaFont.number(28, weight: .semibold))
-                            .foregroundStyle(Theme.text)
-                            .frame(width: 56, height: 64)
-                            .background(Theme.input, in: RoundedRectangle(cornerRadius: Theme.radiusButton))
-                            .overlay(RoundedRectangle(cornerRadius: Theme.radiusButton)
-                                .strokeBorder(i == chars.count && codeFocused ? Theme.gold : Theme.border, lineWidth: i == chars.count && codeFocused ? 1.5 : 1))
+                            .font(ArcanaFont.number(34, weight: .semibold))
+                            .foregroundStyle(Theme.goldLight)
+                            .frame(width: 64, height: 76)
+                            .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 5))
+                            .overlay(RoundedRectangle(cornerRadius: 5)
+                                .strokeBorder(i == chars.count && codeFocused ? Theme.gold : Theme.border, lineWidth: i == chars.count && codeFocused ? 2 : 1))
                     }
                 }
+                .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
                 .onTapGesture { codeFocused = true }
             }
@@ -268,33 +287,42 @@ struct WaitingRoomView: View {
     @State private var copied = false
 
     var body: some View {
-        VStack(spacing: 20) {
-            VStack(spacing: 12) {
+        VStack(spacing: 18) {
+            VStack(spacing: 16) {
                 SectionLabel("ルームコード")
                 HStack(spacing: 10) {
                     ForEach(Array((game.roomCode ?? "----").enumerated()), id: \.offset) { _, ch in
                         Text(String(ch))
-                            .font(ArcanaFont.number(30, weight: .semibold))
+                            .font(ArcanaFont.number(34, weight: .semibold))
                             .foregroundStyle(Theme.goldLight)
-                            .frame(width: 56, height: 64)
-                            .background(Theme.input, in: RoundedRectangle(cornerRadius: Theme.radiusButton))
-                            .overlay(RoundedRectangle(cornerRadius: Theme.radiusButton).strokeBorder(Theme.gold.opacity(0.5), lineWidth: 1))
+                            .frame(width: 64, height: 76)
+                            .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 5))
+                            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.border, lineWidth: 1))
                     }
                 }
-                Text("相手にこのコードを伝えてください").font(ArcanaFont.sans(12)).foregroundStyle(Theme.muted)
+                Text("相手にこのコードを伝えてください").font(ArcanaFont.sans(13)).foregroundStyle(Theme.muted)
             }
             .frame(maxWidth: .infinity)
-            .panel(hero: true, padding: 20)
+            .padding(24)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.borderSoft, lineWidth: 1))
+            .overlay(CornerMarks(length: 12, inset: 5).stroke(Theme.gold.opacity(0.6), lineWidth: 1.2))
 
-            Circle()
-                .trim(from: 0, to: 0.72)
-                .stroke(Theme.gold, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                .frame(width: 44, height: 44)
-                .rotationEffect(.degrees(spin ? 360 : 0))
-                .animation(.linear(duration: 1.2).repeatForever(autoreverses: false), value: spin)
+            VStack(spacing: 16) {
+                ZStack {
+                    Circle().stroke(Theme.surface2, lineWidth: 5)
+                    Circle()
+                        .trim(from: 0, to: 0.25)
+                        .stroke(Theme.gold, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                        .rotationEffect(.degrees(spin ? 360 : 0))
+                        .animation(.linear(duration: 1.2).repeatForever(autoreverses: false), value: spin)
+                }
+                .frame(width: 72, height: 72)
                 .onAppear { spin = true }
                 .accessibilityHidden(true)
-            Text("対戦相手を待っています…").font(ArcanaFont.sans(13)).foregroundStyle(Theme.muted)
+                Text("対戦相手を待っています…").font(ArcanaFont.sans(15)).foregroundStyle(Theme.text)
+            }
+            .padding(.vertical, 20)
 
             ShareLink(item: "ARCANA で対戦しよう！ ルームコード: \(game.roomCode ?? "")") {
                 Text("コードを共有")
