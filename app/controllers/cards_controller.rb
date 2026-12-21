@@ -37,10 +37,9 @@ class CardsController < ApplicationController
   def duplicate
     source = current_user.cards.find(params[:id])
 
-    copy = source.dup
-    copy.image.attach(source.image.blob) if source.image.attached?
+    copy = source.duplicate
 
-    if copy.save
+    if copy.persisted?
       redirect_back fallback_location: cards_path, notice: "「#{source.name}」をコピーしました"
     else
       redirect_back fallback_location: cards_path, alert: copy.errors.full_messages.join("、")

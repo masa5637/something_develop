@@ -1,33 +1,59 @@
 require "test_helper"
 
 class CardsControllerTest < ActionDispatch::IntegrationTest
+  include Devise::Test::IntegrationHelpers
+
+  setup do
+    sign_in users(:one)
+    @card = cards(:one)
+  end
+
   test "should get index" do
-    get cards_index_url
+    get cards_url
     assert_response :success
   end
 
   test "should get new" do
-    get cards_new_url
+    get new_card_url
     assert_response :success
   end
 
-  test "should get create" do
-    get cards_create_url
-    assert_response :success
+  test "should create card" do
+    assert_difference -> { Card.count } => 1 do
+      post cards_url, params: { card: { name: "炎の竜", card_type: "monster", tier: 200, attack: 120, defense: 80 } }
+    end
+    assert_redirected_to cards_url
+    assert_equal "カードを作成しました", flash[:notice]
   end
 
   test "should get edit" do
-    get cards_edit_url
+    get edit_card_url(@card)
     assert_response :success
   end
 
-  test "should get update" do
-    get cards_update_url
-    assert_response :success
+  test "should update card" do
+    patch card_url(@card), params: { card: { name: "改名" } }
+    assert_redirected_to cards_url
+    assert_equal "改名", @card.reload.name
   end
 
-  test "should get destroy" do
-    get cards_destroy_url
-    assert_response :success
+  test "should destroy card" do
+    assert_difference -> { Card.count } => -1 do
+      delete card_url(@card)
+    end
+    assert_equal "カードを削除しました", flash[:notice]
+  end
+
+  test "should duplicate card" do
+    assert_difference -> { Card.count } => 1 do
+      post duplicate_card_url(@card)
+    end
+    assert_equal "「#{@card.name}」をコピーしました", flash[:notice]
+  end
+
+  test "ログインしていなければログイン画面へ" do
+    sign_out users(:one)
+    get cards_url
+    assert_redirected_to new_user_session_url
   end
 end

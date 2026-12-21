@@ -21,24 +21,22 @@ class GamesController < ApplicationController
     redirect_to game_path(game)
   end
 
+  # ルーム参加のエラーごとの alert（API でも同じ文言を使う）
+  JOIN_ROOM_MESSAGES = {
+    deck_required: "デッキを選んでください",
+    deck_invalid: DECK_RULE_MESSAGE,
+    room_not_found: "ルームが見つかりません。コードを確認してください",
+    own_room: "自分で作った部屋には参加できません"
+  }.freeze
+
   def join_room
-    code = params[:room_code].to_s.strip.upcase
     deck = current_user.decks.find_by(id: params[:deck_id])
-    return redirect_to(lobby_index_path, alert: "デッキを選んでください") if deck.nil?
-    return redirect_to(lobby_index_path, alert: DECK_RULE_MESSAGE) unless deck.valid_for_battle?
+    result = Game.join_by_code(code: params[:room_code], guest: current_user, deck: deck)
 
-    game = nil
-    Game.transaction do
-      game = Game.lock.find_by(room_code: code, status: "waiting")
-      game.join!(guest: current_user, deck: deck) if game && game.user_id != current_user.id
-    end
-
-    if game.nil?
-      redirect_to lobby_index_path, alert: "ルームが見つかりません。コードを確認してください"
-    elsif game.user_id == current_user.id
-      redirect_to lobby_index_path, alert: "自分で作った部屋には参加できません"
+    if result.error
+      redirect_to lobby_index_path, alert: JOIN_ROOM_MESSAGES.fetch(result.error)
     else
-      redirect_to game_path(game)
+      redirect_to game_path(result.game)
     end
   end
 
