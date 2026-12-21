@@ -1,0 +1,3 @@
+// Endereço do servidor em produção. Troque quando o Rails estiver publicado (sempre https).
+ARCANA_BASE_URL = https:/$()/arcana.example.com
+ARCANA_USE_MOCK = NO

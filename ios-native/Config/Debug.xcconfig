@@ -1,0 +1,6 @@
+// Servidor Rails local (docker compose up). O simulador alcança o Mac por localhost.
+// Em aparelho físico, troque pelo IP do Mac na rede, ex.: http:/$()/192.168.0.10:3000
+ARCANA_BASE_URL = http:/$()/localhost:3000
+// Enquanto a API /api/v1 não existir, o app usa o servidor simulado (ver Arcana/API/MockServer.swift).
+// Troque para NO quando a API do masa estiver no ar. Também dá para trocar em 設定 > 開発者 dentro do app.
+ARCANA_USE_MOCK = YES
