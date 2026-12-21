@@ -141,6 +141,7 @@ struct CPUSetupView: View {
         defer { busy = false }
         do {
             let game = try await app.api.startCPUGame(deckId: deckId, difficulty: difficulty)
+            app.lastCPUSetup = .init(deckId: deckId, difficulty: difficulty)
             app.activeGameId = game.id
             dismiss()
         } catch {

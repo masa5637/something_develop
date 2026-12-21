@@ -19,7 +19,7 @@ struct BattleView: View {
                     .animation(vm.screenShake ? .linear(duration: 0.05).repeatCount(5, autoreverses: true) : .default, value: vm.screenShake)
                 EffectsOverlay(vm: vm)
                 if state.isFinished {
-                    ResultOverlay(won: state.winner == "me", state: state) { next in
+                    ResultOverlay(won: state.winner == "me", state: state, onRematch: { await rematch(state) }) { next in
                         app.dataChanged()
                         if let next { app.selectedTab = next }
                         dismiss()
@@ -47,12 +47,32 @@ struct BattleView: View {
                 .presentationDetents([.medium, .large])
                 .presentationBackground(Theme.surface)
         }
-        .task {
+        .task(id: gameId) {
             let model = BattleViewModel(gameId: gameId, api: app.api)
             model.reduceMotion = reduceMotion
             vm = model
             await model.start()
         }
+    }
+}
+
+extension BattleView {
+    /// もう一度対戦: contra a CPU, começa outra partida com o mesmo deck e a mesma dificuldade.
+    /// Sem essa informação (partida online ou retomada depois de abrir o app), volta para a aba 対戦.
+    fileprivate func rematch(_ state: GameState) async {
+        app.dataChanged()
+        if state.mode == "cpu", let setup = app.lastCPUSetup {
+            do {
+                let game = try await app.api.startCPUGame(deckId: setup.deckId, difficulty: setup.difficulty)
+                vm = nil
+                app.activeGameId = game.id
+                return
+            } catch {
+                _ = app.handle(error)
+            }
+        }
+        app.selectedTab = .battle
+        dismiss()
     }
 }
 
@@ -226,6 +246,9 @@ private struct BattleBoard: View {
             .padding(.leading, -6)
         } else if state.myTurn, state.canAttackThisTurn == false {
             hint(text: "先攻の1ターン目は攻撃できません", cancel: false)
+        } else if state.isFinished {
+            // Partida encerrada: a tela de resultado cobre tudo, então a barra fica vazia.
+            Color.clear.frame(maxWidth: .infinity, minHeight: 34)
         } else if !state.myTurn {
             ThinkingBox(cpu: state.mode == "cpu")
                 .frame(maxWidth: .infinity)
@@ -449,9 +472,12 @@ private struct BattleLogSheet: View {
 private struct ResultOverlay: View {
     let won: Bool
     let state: GameState
+    /// もう一度対戦.
+    var onRematch: () async -> Void
     /// Aba para abrir ao fechar (nil = voltar para onde estava).
     var onClose: (MainTab?) -> Void
     @State private var appear = false
+    @State private var starting = false
     @State private var turn = false
 
     var body: some View {
@@ -500,7 +526,17 @@ private struct ResultOverlay: View {
                 }
                 Spacer(minLength: 0).frame(maxHeight: won ? 55 : 159)
                 VStack(spacing: 12) {
-                    Button("もう一度対戦") { onClose(.battle) }.buttonStyle(.arcanaPrimary)
+                    Button {
+                        starting = true
+                        Task {
+                            await onRematch()
+                            starting = false
+                        }
+                    } label: {
+                        if starting { ProgressView().tint(Theme.onGold) } else { Text("もう一度対戦") }
+                    }
+                    .buttonStyle(.arcanaPrimary)
+                    .disabled(starting)
                     if won {
                         Button("ホームへ戻る") { onClose(.home) }.buttonStyle(.arcanaSecondary)
                     } else {

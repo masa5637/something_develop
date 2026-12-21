@@ -13,6 +13,9 @@ final class AppState {
 
     /// Partida aberta em tela cheia.
     var activeGameId: Int?
+    /// Deck e dificuldade da última partida contra a CPU, para o botão もう一度対戦.
+    var lastCPUSetup: CPUSetup?
+    struct CPUSetup: Equatable { let deckId: Int; let difficulty: String }
     var selectedTab: MainTab = .home
     /// Aumenta quando cartas/decks mudam, para as listas recarregarem.
     var dataVersion = 0
@@ -75,6 +78,7 @@ final class AppState {
         api.token = nil
         user = nil
         activeGameId = nil
+        lastCPUSetup = nil
         phase = .signedOut
     }
 
