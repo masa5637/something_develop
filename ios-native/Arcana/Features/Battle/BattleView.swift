@@ -380,20 +380,41 @@ private struct HandFan: View {
 
     var body: some View {
         let count = max(hand.count, 1)
-        let step = min(cardWidth * 0.7, (width - 8 - cardWidth) / CGFloat(max(count - 1, 1)))
+        // Espaço entre cartas: usa toda a largura disponível (até 78% da carta).
+        let step = min(cardWidth * 0.78, (width - 32 - cardWidth) / CGFloat(max(count - 1, 1)))
+        let center = CGFloat(count - 1) / 2
+        let fanHeight = cardWidth * 156 / 110 + 24
         ZStack {
             ForEach(Array(hand.enumerated()), id: \.element.id) { i, entry in
-                let center = CGFloat(count - 1) / 2
                 let offset = CGFloat(i) - center
                 let selected = vm.selectedHandCard == entry.card.id
                 CardView(card: entry.card, width: cardWidth, highlighted: selected, dimmed: myTurn && !entry.playable && !selected)
                     .shadow(color: selected ? Theme.gold.opacity(0.45) : .black.opacity(0.5), radius: selected ? 14 : 4, y: 2)
-                    .rotationEffect(.degrees(Double(offset) * (count > 5 ? 4 : 5)))
-                    .offset(x: offset * step, y: (selected ? -22 : 0) + offset * offset * 3)
+                    .rotationEffect(.degrees(Double(offset) * (count > 5 ? 3 : 4)))
+                    .offset(x: offset * step, y: (selected ? -22 : 0) + offset * offset * 2.5)
                     .zIndex(selected ? 10 : Double(i))
-                    .onTapGesture { Task { await vm.tapHandCard(entry) } }
+                    .allowsHitTesting(false)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityHint(entry.playable ? "2回タップで使う" : "コストが足りません")
+                    .accessibilityAction { Task { await vm.tapHandCard(entry) } }
+            }
+            // Faixas de toque: cada carta recebe a fatia que aparece dela no leque,
+            // assim o toque nunca pega a carta vizinha (nem a carta levantada).
+            ForEach(Array(hand.enumerated()), id: \.element.id) { i, entry in
+                let offset = CGFloat(i) - center
+                // A parte visível de cada carta vai da sua borda esquerda até a borda
+                // esquerda da próxima; a última carta aparece inteira.
+                let edge = max(0, (cardWidth - step) / 2)
+                let extra: CGFloat = i == count - 1 ? edge * 2 : 0
+                // A carta levantada fica por cima das vizinhas: o toque vale a carta inteira.
+                let selected = vm.selectedHandCard == entry.card.id
+                Color.clear
+                    .frame(width: selected ? cardWidth : step + extra, height: fanHeight)
+                    .contentShape(Rectangle())
+                    .offset(x: selected ? offset * step : offset * step - edge + extra / 2)
+                    .onTapGesture { Task { await vm.tapHandCard(entry) } }
+                    .accessibilityHidden(true)
+                    .zIndex(selected ? 30 : 20)
             }
         }
         .frame(height: cardWidth * 156 / 110 + 24)
