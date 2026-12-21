@@ -11,12 +11,27 @@ struct SlotKey: Hashable {
 /// Número que sobe e some (dano, cura, ATK).
 struct FloatNumber: Identifiable, Equatable {
     enum Anchor: Equatable { case slot(SlotKey), player(SlotKey.Side) }
-    enum Kind: Equatable { case damage, heal, `guard`, buff, debuff }
+    enum Kind: Equatable { case damage, heal, buff, debuff, spell }
     let id = UUID()
     let anchor: Anchor
     let text: String
     let kind: Kind
+    /// Conta embaixo do número (B04: "ATK 250 − DEF 100 = 150").
+    var detail: String? = nil
+    var big = false
 }
+
+/// Efeito preso a uma carta do campo (frames B02, B04, B05, B07, B08).
+enum SlotFX: Equatable {
+    case summon
+    case hit
+    case guarded(atk: Int, def: Int, fromBelow: Bool)
+    case spell(strike: Bool)
+    case destroy(refund: Int)
+}
+
+/// Efeito no avatar do jogador (B06 golpe direto, B07 magia no jogador).
+enum PlayerFX: Equatable { case direct, spell }
 
 /// Controla a partida: busca o estado, faz o poll, roda a CPU e encadeia os efeitos
 /// visuais antes de mostrar o novo estado (para o jogador ver o ataque acontecer).
@@ -37,15 +52,20 @@ final class BattleViewModel {
     // Efeitos em andamento
     private(set) var lunge: [SlotKey: CGFloat] = [:]
     private(set) var shake: Set<SlotKey> = []
-    private(set) var slash: Set<SlotKey> = []
-    private(set) var shield: Set<SlotKey> = []
     private(set) var shatter: Set<SlotKey> = []
-    private(set) var summonFlash: Set<SlotKey> = []
+    private(set) var slotFX: [SlotKey: SlotFX] = [:]
+    private(set) var playerFX: [SlotKey.Side: PlayerFX] = [:]
     private(set) var floats: [FloatNumber] = []
     private(set) var vignette = false
     private(set) var screenShake = false
     private(set) var spellCast: Card?
+    /// Lado que levou o golpe direto (faixa "ダイレクトアタック！" do B06).
+    private(set) var directHit: SlotKey.Side?
     private(set) var banner: String?
+
+    func hasFX(_ side: SlotKey.Side) -> Bool {
+        slotFX.keys.contains { $0.side == side } || lunge.keys.contains { $0.side == side }
+    }
 
     var reduceMotion = false
     var hapticsOn: Bool { UserDefaults.standard.object(forKey: "hapticsOn") as? Bool ?? true }
@@ -120,7 +140,7 @@ final class BattleViewModel {
             await perform(entry.card.isMonster ? .playCard(entry.card.id) : .selectSpell(entry.card.id))
         } else {
             selectedHandCard = entry.card.id
-            haptic(.light)
+            if hapticsOn { UISelectionFeedbackGenerator().selectionChanged() }
         }
     }
 
@@ -135,6 +155,8 @@ final class BattleViewModel {
         selectedHandCard = nil
         if state.pending?.spellTarget == "me" {
             await perform(.confirmSpellTarget(monster.index))
+        } else if state.pending?.attackerIndex == monster.index {
+            await perform(.cancelAttack)
         } else if state.pending?.spell == nil, state.pending?.attackerIndex == nil,
                   state.canAttackThisTurn == true, !monster.attacked {
             await perform(.selectAttacker(monster.index))
@@ -172,17 +194,19 @@ final class BattleViewModel {
         let castSpell = spellWasCast(old: old, new: new, action: myAction)
 
         if let castSpell {
-            spellCast = castSpell
+            // B07: a carta aparece no centro, depois o círculo mágico cai no alvo.
+            withAnimation(.easeOut(duration: 0.25)) { spellCast = castSpell }
             haptic(.medium)
-            try? await Task.sleep(for: .milliseconds(reduceMotion ? 300 : 750))
-            await impact(old: old, new: new, attacker: nil)
-            spellCast = nil
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 300 : 650))
+            await impact(old: old, new: new, attacker: nil, spell: true)
+            withAnimation(.easeOut(duration: 0.25)) { spellCast = nil }
         } else if eventChanged, let event, event.type == "attack" || event.type == "direct" {
             let actor: SlotKey.Side = event.actor == "me" ? .me : .opponent
             let attackerKey = event.index.map { SlotKey(side: actor, index: $0) }
             if let attackerKey, !reduceMotion {
-                withAnimation(.easeIn(duration: 0.22)) { lunge[attackerKey] = actor == .me ? -70 : 70 }
-                try? await Task.sleep(for: .milliseconds(220))
+                // Tabela do FigCraft: avança até o alvo com .easeIn 0,18 s e volta com mola.
+                withAnimation(.easeIn(duration: 0.18)) { lunge[attackerKey] = actor == .me ? -70 : 70 }
+                try? await Task.sleep(for: .milliseconds(180))
             }
             await impact(old: old, new: new, attacker: attackerKey, direct: event.type == "direct")
             if let attackerKey { withAnimation(.spring(duration: 0.3)) { lunge[attackerKey] = nil } }
@@ -194,94 +218,130 @@ final class BattleViewModel {
         withAnimation(.easeOut(duration: 0.25)) { display = new }
 
         if eventChanged, let event, event.type == "summon", let index = event.index {
+            // B02: coluna de luz e anéis por 0,6 s.
             let key = SlotKey(side: event.actor == "me" ? .me : .opponent, index: index)
-            summonFlash.insert(key)
-            haptic(.light)
-            try? await Task.sleep(for: .milliseconds(600))
-            summonFlash.remove(key)
+            try? await Task.sleep(for: .milliseconds(40))
+            withAnimation(.easeOut(duration: 0.12)) { slotFX[key] = .summon }
+            haptic(.medium)
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 300 : 650))
+            withAnimation(.easeOut(duration: 0.2)) { slotFX[key] = nil }
         }
         if turnChanged && new.isInProgress { showBanner(new.myTurn ? "あなたのターン" : "相手のターン") }
-        if new.isFinished { haptic(new.winner == "me" ? .heavy : .rigid) }
+        if new.isFinished { notify(new.winner == "me" ? .success : .error) }
     }
 
-    /// Momento do golpe: números, corte, escudo, tremida e cartas quebrando.
-    private func impact(old: GameState, new: GameState, attacker: SlotKey?, direct: Bool = false) async {
+    /// Momento do golpe: números, corte, escudo, golpe direto, magia e cartas quebrando.
+    private func impact(old: GameState, new: GameState, attacker: SlotKey?, direct: Bool = false, spell: Bool = false) async {
         var newFloats: [FloatNumber] = []
+        var fx: [SlotKey: SlotFX] = [:]
         var hitSlots: Set<SlotKey> = []
-        var guardSlots: Set<SlotKey> = []
         var destroyed: Set<SlotKey> = []
+        var pfx: [SlotKey.Side: PlayerFX] = [:]
+
+        func player(_ state: GameState, _ side: SlotKey.Side) -> PlayerState? { side == .me ? state.me : state.opponent }
+        let attackerMonster = attacker.flatMap { a in player(old, a.side)?.field.first { $0.index == a.index } }
 
         for side in [SlotKey.Side.me, .opponent] {
-            let oldField = (side == .me ? old.me : old.opponent)?.field ?? []
-            let newField = (side == .me ? new.me : new.opponent)?.field ?? []
+            let oldField = player(old, side)?.field ?? []
+            let newField = player(new, side)?.field ?? []
             for monster in oldField {
                 let key = SlotKey(side: side, index: monster.index)
                 guard let now = newField.first(where: { $0.card.id == monster.card.id }) else {
                     destroyed.insert(key)
-                    if let attacker, attacker.side != side {
-                        let atk = (attacker.side == .me ? old.me : old.opponent)?.field.first { $0.index == attacker.index }?.atk ?? 0
-                        newFloats.append(FloatNumber(anchor: .slot(key), text: "-\(max(atk - monster.def, 0))", kind: .damage))
+                    let refund = max(0, (player(new, side)?.cost ?? 0) - (player(old, side)?.cost ?? 0))
+                    fx[key] = .destroy(refund: side == attacker?.side ? 0 : refund)
+                    if let attackerMonster, attacker?.side != side {
+                        let dmg = max(attackerMonster.atk - monster.def, 0)
+                        newFloats.append(FloatNumber(anchor: .slot(key), text: "−\(dmg)", kind: .damage,
+                                                     detail: "ATK \(attackerMonster.atk) − DEF \(monster.def) = \(dmg)", big: true))
                     }
                     hitSlots.insert(key)
                     continue
                 }
                 let delta = now.currentHp - monster.currentHp
                 if delta < 0 {
-                    newFloats.append(FloatNumber(anchor: .slot(key), text: "\(delta)", kind: .damage))
+                    if spell {
+                        newFloats.append(FloatNumber(anchor: .slot(key), text: "−\(-delta)", kind: .spell, big: true))
+                        fx[key] = .spell(strike: true)
+                    } else {
+                        let detail = attackerMonster.map { "ATK \($0.atk) − DEF \(monster.def) = \(-delta)" }
+                        newFloats.append(FloatNumber(anchor: .slot(key), text: "−\(-delta)", kind: .damage, detail: detail, big: true))
+                        fx[key] = .hit
+                    }
                     hitSlots.insert(key)
                 } else if delta > 0 {
                     newFloats.append(FloatNumber(anchor: .slot(key), text: "+\(delta)", kind: .heal))
+                    if spell { fx[key] = .spell(strike: false) }
                 }
                 let atkDelta = now.atk - monster.atk
                 if atkDelta != 0 {
-                    newFloats.append(FloatNumber(anchor: .slot(key), text: "ATK\(atkDelta > 0 ? "+" : "")\(atkDelta)", kind: atkDelta > 0 ? .buff : .debuff))
+                    newFloats.append(FloatNumber(anchor: .slot(key), text: "ATK\(atkDelta > 0 ? "+" : "−")\(abs(atkDelta))", kind: atkDelta > 0 ? .buff : .debuff))
+                    if spell, fx[key] == nil { fx[key] = .spell(strike: atkDelta < 0) }
                 }
             }
         }
 
-        // Ataque que não tirou nada: defesa segurou (efeito de escudo, B05).
-        if let attacker, !direct, hitSlots.isEmpty, let event = new.lastEvent, let target = event.target {
-            let key = SlotKey(side: attacker.side == .me ? .opponent : .me, index: target)
-            guardSlots.insert(key)
-            newFloats.append(FloatNumber(anchor: .slot(key), text: "0", kind: .guard))
+        // B05: ataque que não tirou nada, a defesa segurou.
+        var guarded = false
+        if let attacker, let attackerMonster, !direct, hitSlots.isEmpty, let target = new.lastEvent?.target {
+            let side: SlotKey.Side = attacker.side == .me ? .opponent : .me
+            let key = SlotKey(side: side, index: target)
+            let def = player(old, side)?.field.first { $0.index == target }?.def ?? 0
+            fx[key] = .guarded(atk: attackerMonster.atk, def: def, fromBelow: attacker.side == .me)
+            guarded = true
         }
 
         for side in [SlotKey.Side.me, .opponent] {
-            let before = (side == .me ? old.me : old.opponent)?.hp ?? 0
-            let after = (side == .me ? new.me : new.opponent)?.hp ?? 0
-            if after < before { newFloats.append(FloatNumber(anchor: .player(side), text: "-\(before - after)", kind: .damage)) }
-            if after > before { newFloats.append(FloatNumber(anchor: .player(side), text: "+\(after - before)", kind: .heal)) }
+            let before = player(old, side)?.hp ?? 0
+            let after = player(new, side)?.hp ?? 0
+            if after < before {
+                newFloats.append(FloatNumber(anchor: .player(side), text: "−\(before - after)", kind: spell ? .spell : .damage, big: direct))
+                pfx[side] = direct ? .direct : (spell ? .spell : nil)
+            }
+            if after > before {
+                newFloats.append(FloatNumber(anchor: .player(side), text: "+\(after - before)", kind: .heal))
+                if spell { pfx[side] = .spell }
+            }
         }
         let meHit = (new.me?.hp ?? 0) < (old.me?.hp ?? 0)
 
-        guard !newFloats.isEmpty || !destroyed.isEmpty || !guardSlots.isEmpty else { return }
+        guard !newFloats.isEmpty || !fx.isEmpty || !pfx.isEmpty else { return }
 
         floats.append(contentsOf: newFloats)
-        if !hitSlots.isEmpty || direct || meHit {
-            haptic(.heavy)
-            withAnimation(.easeOut(duration: 0.08)) {
-                slash.formUnion(hitSlots)
-                shake.formUnion(hitSlots)
-                if direct || meHit { vignette = meHit; screenShake = !reduceMotion }
+        withAnimation(.easeOut(duration: 0.12)) {
+            slotFX.merge(fx) { _, new in new }
+            playerFX.merge(pfx) { _, new in new }
+            shake.formUnion(spell ? [] : hitSlots)
+            if direct, let attacker {
+                directHit = attacker.side == .me ? .opponent : .me
+                vignette = true
+                screenShake = !reduceMotion
+            } else if meHit && !spell {
+                vignette = true
+                screenShake = !reduceMotion
             }
         }
-        if !guardSlots.isEmpty {
-            haptic(.rigid)
-            withAnimation(.spring(duration: 0.35)) { shield.formUnion(guardSlots) }
-        }
-        try? await Task.sleep(for: .milliseconds(450))
+        if direct { notify(.error) }
+        else if guarded { haptic(.rigid) }
+        else if spell { haptic(.medium) }
+        else if !hitSlots.isEmpty || meHit { haptic(.heavy) }
+
+        // Duração da tabela: ataque 0,7 s, defesa 0,6 s, golpe direto 0,8 s.
+        try? await Task.sleep(for: .milliseconds(reduceMotion ? 300 : (direct ? 650 : 480)))
         if !destroyed.isEmpty {
-            withAnimation(.easeIn(duration: 0.4)) { shatter.formUnion(destroyed) }
-            try? await Task.sleep(for: .milliseconds(420))
+            withAnimation(.easeIn(duration: 0.35)) { shatter.formUnion(destroyed) }
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 200 : 450))
         }
-        withAnimation(.easeOut(duration: 0.3)) {
-            slash.removeAll(); shake.removeAll(); shield.removeAll(); shatter.removeAll()
-            vignette = false; screenShake = false
+        withAnimation(.easeOut(duration: 0.25)) {
+            for key in fx.keys { slotFX[key] = nil }
+            for side in pfx.keys { playerFX[side] = nil }
+            shake.removeAll(); shatter.removeAll()
+            vignette = false; screenShake = false; directHit = nil
         }
         let ids = Set(newFloats.map(\.id))
         Task {
-            try? await Task.sleep(for: .milliseconds(700))
-            floats.removeAll { ids.contains($0.id) }
+            try? await Task.sleep(for: .milliseconds(600))
+            withAnimation(.easeOut(duration: 0.2)) { floats.removeAll { ids.contains($0.id) } }
         }
     }
 
@@ -309,5 +369,10 @@ final class BattleViewModel {
     private func haptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
         guard hapticsOn else { return }
         UIImpactFeedbackGenerator(style: style).impactOccurred()
+    }
+
+    private func notify(_ type: UINotificationFeedbackGenerator.FeedbackType) {
+        guard hapticsOn else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(type)
     }
 }

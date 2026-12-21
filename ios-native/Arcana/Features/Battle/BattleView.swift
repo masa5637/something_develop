@@ -19,8 +19,9 @@ struct BattleView: View {
                     .animation(vm.screenShake ? .linear(duration: 0.05).repeatCount(5, autoreverses: true) : .default, value: vm.screenShake)
                 EffectsOverlay(vm: vm)
                 if state.isFinished {
-                    ResultOverlay(won: state.winner == "me", turns: state.turnCount ?? 0) {
+                    ResultOverlay(won: state.winner == "me", state: state) { next in
                         app.dataChanged()
+                        if let next { app.selectedTab = next }
                         dismiss()
                     }
                     .transition(.opacity)
@@ -71,6 +72,8 @@ private struct BattleBoard: View {
                     topBar
                     Color.clear.frame(height: 18)
                     PlayerPanel(player: state.opponent!, enemy: true)
+                        .overlay { PlayerEffects(vm: vm, side: .opponent) }
+                        .zIndex(vm.playerFX[.opponent] != nil ? 3 : 0)
                     HStack(spacing: -5) {
                         Spacer()
                         ForEach(0..<min(state.opponent!.handCount, 7), id: \.self) { _ in
@@ -86,14 +89,20 @@ private struct BattleBoard: View {
                     .accessibilityHidden(true)
                     FieldRow(vm: vm, side: .opponent, monsters: state.opponent!.field, slotWidth: slotWidth,
                              targetable: opponentTargetable, selectedIndex: nil)
+                        .zIndex(vm.hasFX(.opponent) ? 5 : (opponentTargetable ? 2 : 0))
                     Spacer(minLength: 10).frame(maxHeight: 39)
                     logLine
+                        .overlay { callout.offset(y: vm.directHit != nil ? 17 : 4) }
+                        .zIndex(4)
                     Spacer(minLength: 10).frame(maxHeight: 17)
                     FieldRow(vm: vm, side: .me, monsters: state.me!.field, slotWidth: slotWidth,
                              targetable: state.pending?.spellTarget == "me", selectedIndex: state.pending?.attackerIndex,
                              attackReady: canSelectAttacker)
+                        .zIndex(vm.hasFX(.me) ? 5 : 0)
                     Color.clear.frame(height: 13)
                     PlayerPanel(player: state.me!, enemy: false)
+                        .overlay { PlayerEffects(vm: vm, side: .me) }
+                        .zIndex(vm.playerFX[.me] != nil ? 3 : 0)
                     Spacer(minLength: 6)
                     hintBar
                     HandFan(vm: vm, hand: state.me?.hand ?? [], width: geo.size.width, myTurn: state.myTurn,
@@ -153,6 +162,27 @@ private struct BattleBoard: View {
         }
     }
 
+    /// B03 (escolher alvo) e B06 (golpe direto): faixa sobre a linha do log.
+    @ViewBuilder private var callout: some View {
+        if let side = vm.directHit {
+            BattleCallout(title: side == .opponent ? "ダイレクトアタック！" : "相手のダイレクトアタック！",
+                          subtitle: side == .opponent ? "相手のフィールドにモンスターがいない" : "あなたのフィールドにモンスターがいない",
+                          color: Theme.attack)
+                .transition(.scale(scale: 0.9).combined(with: .opacity))
+        } else if state.myTurn, !vm.animating, let index = state.pending?.attackerIndex,
+                  let attacker = state.me?.field.first(where: { $0.index == index }) {
+            BattleCallout(title: "攻撃する相手を選んでください",
+                          subtitle: "\(attacker.card.name) ATK \(attacker.atk)　キャンセルするにはもう一度タップ",
+                          color: Theme.gold)
+                .transition(.opacity)
+        } else if state.myTurn, !vm.animating, let spell = state.pending?.spell, state.pending?.spellTarget != nil {
+            BattleCallout(title: "\(spell.name)の対象を選んでください",
+                          subtitle: spell.effectDescription ?? "対象のモンスターをタップ",
+                          color: Theme.arcaneLight)
+                .transition(.opacity)
+        }
+    }
+
     private var logLine: some View {
         Button { showLog = true } label: {
             Text(state.log?.last ?? " ")
@@ -173,10 +203,10 @@ private struct BattleBoard: View {
 
     @ViewBuilder private var hintBar: some View {
         let pending = state.pending
-        if state.myTurn, let spell = pending?.spell {
-            hint(text: "\(spell.name)の対象を選んでください", cancel: true)
+        if state.myTurn, pending?.spell != nil {
+            hint(text: "", cancel: true)
         } else if state.myTurn, pending?.attackerIndex != nil {
-            hint(text: "攻撃する相手を選んでください", cancel: true)
+            hint(text: "", cancel: true)
         } else if state.myTurn, let id = vm.selectedHandCard, let entry = state.me?.hand?.first(where: { $0.card.id == id }) {
             Button {
                 Task { await vm.playSelected() }
@@ -197,7 +227,10 @@ private struct BattleBoard: View {
         } else if state.myTurn, state.canAttackThisTurn == false {
             hint(text: "先攻の1ターン目は攻撃できません", cancel: false)
         } else if !state.myTurn {
-            hint(text: "相手が行動中…", cancel: false)
+            ThinkingBox(cpu: state.mode == "cpu")
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, -18)
+                .zIndex(5)
         } else {
             hint(text: "手札を選ぶか、自分のモンスターで攻撃", cancel: false)
         }
@@ -303,7 +336,8 @@ private struct FieldRow: View {
                     let key = SlotKey(side: side, index: i)
                     FieldCardView(monster: monster, width: slotWidth, targetable: targetable,
                                   selected: selectedIndex == i)
-                        .overlay { SlotEffects(vm: vm, key: key) }
+                        .overlay { if targetable { TargetRing(width: slotWidth) } }
+                        .overlay { SlotEffects(vm: vm, key: key, width: slotWidth) }
                         .overlay {
                             if attackReady && !monster.attacked && side == .me {
                                 RoundedRectangle(cornerRadius: Theme.radiusCard).strokeBorder(Theme.goldLight.opacity(0.7), lineWidth: 1)
@@ -311,11 +345,11 @@ private struct FieldRow: View {
                         }
                         .offset(y: vm.lunge[key] ?? 0)
                         .modifier(ShakeEffect(active: vm.shake.contains(key)))
-                        .scaleEffect(vm.shatter.contains(key) ? 1.25 : (vm.summonFlash.contains(key) ? 1.08 : 1))
+                        .scaleEffect(vm.shatter.contains(key) ? 1.25 : (vm.slotFX[key] == .summon ? 1.08 : 1))
                         .opacity(vm.shatter.contains(key) ? 0 : 1)
                         .blur(radius: vm.shatter.contains(key) ? 3 : 0)
-                        .brightness(vm.summonFlash.contains(key) || vm.shatter.contains(key) ? 0.5 : 0)
-                        .zIndex(vm.lunge[key] != nil ? 2 : 0)
+                        .brightness(vm.shatter.contains(key) ? 0.4 : (vm.slotFX[key] == .summon ? 0.15 : 0))
+                        .zIndex(vm.lunge[key] != nil || vm.slotFX[key] != nil ? 2 : 0)
                         .onTapGesture {
                             Task {
                                 if side == .me { await vm.tapMyMonster(monster) } else { await vm.tapOpponentMonster(monster) }
@@ -390,38 +424,99 @@ private struct BattleLogSheet: View {
 
 // MARK: - Resultado (B10 勝利 / B11 敗北)
 
+/// B10 勝利 / B11 敗北.
 private struct ResultOverlay: View {
     let won: Bool
-    let turns: Int
-    var onClose: () -> Void
+    let state: GameState
+    /// Aba para abrir ao fechar (nil = voltar para onde estava).
+    var onClose: (MainTab?) -> Void
     @State private var appear = false
+    @State private var turn = false
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.72).ignoresSafeArea()
-            VStack(spacing: 18) {
-                ZStack {
-                    Text(won ? "勝" : "敗")
-                        .font(ArcanaFont.serif(200))
-                        .foregroundStyle((won ? Theme.gold : Theme.attack).opacity(0.12))
-                    VStack(spacing: 8) {
-                        Text(won ? "VICTORY" : "DEFEAT")
-                            .font(ArcanaFont.serif(14)).tracking(6)
-                            .foregroundStyle(won ? Theme.gold : Theme.attack)
-                        Text(won ? "勝利" : "敗北")
-                            .font(ArcanaFont.serif(56)).tracking(8)
-                            .foregroundStyle(won ? Theme.goldLight : Theme.text)
-                        Text("\(turns)ターンの戦い").font(ArcanaFont.sans(13)).foregroundStyle(Theme.muted)
+            Color(hex: 0x08070D).opacity(won ? 0.87 : 0.9).ignoresSafeArea()
+            if won {
+                BurstStar(points: 18, inner: 0.15)
+                    .fill(RadialGradient(colors: [Theme.goldLight.opacity(0.33), Theme.gold.opacity(0)], center: .center, startRadius: 0, endRadius: 310))
+                    .frame(width: 620, height: 620)
+                    .rotationEffect(.degrees(turn ? 20 : 0))
+                    .offset(y: -86)
+                    .allowsHitTesting(false)
+            } else {
+                CrackLine()
+                    .stroke(Theme.dim.opacity(0.53), lineWidth: 1.5)
+                    .frame(height: 32)
+                    .offset(y: -55)
+                    .allowsHitTesting(false)
+            }
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                Text(won ? "VICTORY" : "DEFEAT")
+                    .font(ArcanaFont.sans(16, weight: .semibold)).tracking(10)
+                    .foregroundStyle(won ? Theme.gold : Theme.dim)
+                Text(won ? "勝利" : "敗北")
+                    .font(ArcanaFont.serif(88))
+                    .foregroundStyle(won ? Theme.goldLight : Color(hex: 0xB8A9C9))
+                    .shadow(color: won ? Theme.gold.opacity(0.5) : .clear, radius: 20)
+                    .frame(height: 132)
+                    .scaleEffect(appear ? 1 : 0.85)
+                if won {
+                    VStack(spacing: 12) {
+                        row("対戦相手", state.opponent?.name ?? "", Theme.text)
+                        row("ターン数", "\(state.turnCount ?? 0)", Theme.text)
+                        row("残りHP", "\(state.me?.hp ?? 0) / \(state.me?.maxHp ?? 0)", Theme.heal)
+                    }
+                    .padding(18)
+                    .frame(width: 300)
+                    .background(Theme.surface.opacity(0.93), in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.gold.opacity(0.4), lineWidth: 1))
+                    .padding(.top, 18)
+                } else {
+                    Text("デッキを見直して、もう一度挑戦しよう")
+                        .font(ArcanaFont.sans(14)).foregroundStyle(Theme.muted)
+                        .padding(.top, 18)
+                }
+                Spacer(minLength: 0).frame(maxHeight: won ? 55 : 159)
+                VStack(spacing: 12) {
+                    Button("もう一度対戦") { onClose(.battle) }.buttonStyle(.arcanaPrimary)
+                    if won {
+                        Button("ホームへ戻る") { onClose(.home) }.buttonStyle(.arcanaSecondary)
+                    } else {
+                        Button("デッキを編集") { onClose(.decks) }.buttonStyle(.arcanaSecondary)
                     }
                 }
-                .scaleEffect(appear ? 1 : 0.85)
-                .opacity(appear ? 1 : 0)
-                Button("ホームに戻る", action: onClose).buttonStyle(.arcanaPrimary).padding(.horizontal, 40)
+                .frame(width: 300)
+                Spacer(minLength: 0)
             }
-            .padding(24)
+            .opacity(appear ? 1 : 0)
         }
-        .onAppear { withAnimation(.spring(duration: 0.6).delay(0.2)) { appear = true } }
+        .onAppear {
+            withAnimation(.spring(duration: 0.6).delay(0.2)) { appear = true }
+            withAnimation(.linear(duration: 30).repeatForever(autoreverses: false)) { turn = true }
+        }
         .accessibilityElement(children: .contain)
+    }
+
+    private func row(_ label: String, _ value: String, _ color: Color) -> some View {
+        HStack {
+            Text(label).font(ArcanaFont.sans(14)).foregroundStyle(Theme.muted)
+            Spacer()
+            Text(value).font(ArcanaFont.sans(14, weight: .semibold)).foregroundStyle(color)
+        }
+    }
+}
+
+/// Rachadura que corta a tela no B11.
+nonisolated struct CrackLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        let ys: [CGFloat] = [0.5, 0.2, 0.7, 0.35, 0.9, 0.4, 0.75, 0.15, 0.6, 0.45]
+        var p = Path()
+        for (i, y) in ys.enumerated() {
+            let pt = CGPoint(x: rect.minX + CGFloat(i) / CGFloat(ys.count - 1) * rect.width, y: rect.minY + y * rect.height)
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        return p
     }
 }
 

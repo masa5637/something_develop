@@ -66,7 +66,7 @@ struct FieldFrame: ViewModifier {
         content
             .background(Theme.cardBg)
             .clipShape(RoundedRectangle(cornerRadius: 5))
-            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(highlighted ? Theme.goldLight : Theme.cardInk, lineWidth: 2))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(highlighted ? Theme.gold : Theme.cardInk, lineWidth: highlighted ? 3 : 2))
             .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Theme.gold.opacity(0.33), lineWidth: 1).padding(2.5))
     }
 }
@@ -157,7 +157,7 @@ struct CardView: View {
         .padding(6 * s)
         .frame(width: width, height: width * 156 / 110)
         .cardFrame(spell: card.isSpell, cornerLength: 8 * s, highlighted: highlighted)
-        .saturation(dimmed ? 0.45 : 1).brightness(dimmed ? -0.12 : 0)
+        .saturation(dimmed ? 0.6 : 1).brightness(dimmed ? -0.06 : 0)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
     }
@@ -198,9 +198,7 @@ struct FieldCardView: View {
         .fieldFrame(highlighted: selected)
         .overlay {
             if targetable {
-                RoundedRectangle(cornerRadius: Theme.radiusCard)
-                    .strokeBorder(Theme.attack, lineWidth: 2)
-                    .modifier(PulseModifier())
+                RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.attack, lineWidth: 1.5)
             }
         }
         .opacity(monster.attacked ? 0.55 : 1)
