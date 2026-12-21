@@ -4,7 +4,7 @@
   <div class="hero-deco"></div>
 
   <% if user_signed_in? %>
-    <%= link_to "ログアウト", destroy_user_session_path, class: "btn-login", data: { turbo: false } %>
+    <%= link_to "ログアウト", destroy_user_session_path, class: "btn-login", data: hotwire_native_app? ? { turbo: true, turbo_method: :delete } : { turbo: false } %>
   <% else %>
     <%= link_to "ログイン", new_user_session_path, class: "btn-login" %>
   <% end %>
