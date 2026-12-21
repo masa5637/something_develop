@@ -1,0 +1,25 @@
+{
+  "settings": {},
+  "rules": [
+    {
+      "patterns": [".*"],
+      "properties": {
+        "context": "default",
+        "pull_to_refresh_enabled": true
+      }
+    },
+    {
+      "patterns": ["/new$", "/edit$", "/users/sign_in$", "/users/sign_up$", "/login$"],
+      "properties": {
+        "context": "modal",
+        "pull_to_refresh_enabled": false
+      }
+    },
+    {
+      "patterns": ["^/games/\\d+", "^/battle/\\d+"],
+      "properties": {
+        "pull_to_refresh_enabled": false
+      }
+    }
+  ]
+}
