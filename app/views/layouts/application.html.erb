@@ -1,9 +1,14 @@
 <!DOCTYPE html>
 <html lang="ja">
   <head>
-    <title>Arcana</title>
+    <% page_title = content_for?(:title) ? yield(:title) : nil %>
+    <%# No app (Hotwire Native) o título aparece na barra nativa, então vai sem o sufixo %>
+    <title><%= hotwire_native_app? ? (page_title || "Arcana") : [page_title, "Arcana"].compact.join(" | ") %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="turbo-visit-control" content="reload">
+    <%# No app iOS a navegação nativa troca de tela sem recarregar; forçar reload trava a pilha de telas %>
+    <% unless hotwire_native_app? %>
+      <meta name="turbo-visit-control" content="reload">
+    <% end %>
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
     <%# ↓これだけ追加 %>
@@ -12,7 +17,7 @@
     <%= stylesheet_link_tag "application" %>
     <%= javascript_importmap_tags %>
   </head>
-  <body>
+  <body class="<%= "hotwire-native" if hotwire_native_app? %>">
     <%= yield %>
   </body>
 </html>

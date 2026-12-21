@@ -3352,3 +3352,10 @@ a {
   color: #e8dcae; white-space: nowrap;
 }
 .count-chip b { color: #fff; font-size: 15px; margin-left: 2px; }
+
+/* ---- App iOS (Hotwire Native) ----
+   Dentro do app a barra nativa já mostra o título e o botão de voltar,
+   então o cabeçalho web some. Na batalha ele fica, sem o logo, porque
+   tem o indicador de turno e os botões "降参" e "ターン終了". */
+.hotwire-native .topbar:not(.topbar--game) { display: none; }
+.hotwire-native .topbar--game .topbar-logo { display: none; }

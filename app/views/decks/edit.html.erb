@@ -1,3 +1,4 @@
+<% content_for :title, "デッキを編集" %>
 <% deck_cards    = @deck.cards.to_a %>
 <% deck_monsters = deck_cards.select(&:monster?).sort_by { |c| -c.tier } %>
 <% deck_spells   = deck_cards.select(&:spell?) %>

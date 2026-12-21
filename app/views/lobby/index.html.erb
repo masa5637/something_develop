@@ -1,3 +1,4 @@
+<% content_for :title, "ロビー" %>
 <% decks = current_user.decks.to_a %>
 <% deck_choices = decks.map { |d| ["#{d.name.presence || '名称未設定'}（#{d.total_count}枚）#{d.valid_for_battle? ? '' : ' ※ルール未達'}", d.id] } %>
 <% default_deck = decks.find(&:valid_for_battle?) || decks.first %>

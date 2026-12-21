@@ -1,3 +1,4 @@
+<% content_for :title, "バトル" %>
 <% me = @side %>
 <% foe = @game.foe_of(me) %>
 <% ev = @game.last_event %>
@@ -11,7 +12,7 @@
 <% foe_hp = @game.hp_of(foe) %>
 
 <div class="pg">
-  <div class="topbar">
+  <div class="topbar topbar--game">
     <a href="/" class="topbar-logo">ARCANA</a>
     <div class="turn-badge <%= 'my-turn' if my_turn %>">
       <%= my_turn ? 'あなたのターン' : '相手のターン' %>

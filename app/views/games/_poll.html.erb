@@ -2,8 +2,13 @@
   (function () {
     var url = "<%= poll_game_path(@game) %>";
     var version = "<%= @game.updated_at.utc.iso8601(6) %>";
+    var path = location.pathname; // no app iOS a tela troca sem recarregar
+    var timer;
 
     function check() {
+      // saiu da partida: para de verificar
+      if (location.pathname !== path) { clearInterval(timer); return; }
+
       // カード詳細を開いている間は更新しない
       var modal = document.getElementById("detail-modal");
       if (modal && !modal.hidden) return;
@@ -16,6 +21,6 @@
         .catch(function () {});
     }
 
-    setInterval(check, <%= interval %>);
+    timer = setInterval(check, <%= interval %>);
   })();
 </script>
