@@ -56,7 +56,7 @@
         <% if decks.empty? %>
           <div class="lobby-note">デッキがありません。<%= link_to "デッキを作成する", new_deck_path %></div>
         <% else %>
-          <%= render "lobby/deck_radios", f: f, decks: decks, selected: decks.first, prefix: "cpu" %>
+          <%= render "lobby/deck_radios", f: f, decks: decks, selected: (decks.find { |d| d.id.to_s == params[:deck_id].to_s } || decks.first), prefix: "cpu" %>
         <% end %>
         <%= f.submit "対戦開始", class: "start-btn ds-btn ds-btn--primary ds-btn--block", id: "start-cpu-btn", disabled: true %>
         <p class="lobby-hint">難易度を選ぶと対戦を開始できます</p>
