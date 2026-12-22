@@ -73,6 +73,16 @@
 .room-create .form-label, .room-join .form-label { display: block; margin: 0 0 12px; }
 .room-join .code-boxes + .form-label { margin-top: 24px; }
 
+/* ランダムマッチ（部屋を作る／入るの上） */
+.random-match { padding: 36px 40px; margin-bottom: 40px; }
+.random-match__head { display: flex; align-items: center; gap: 20px; margin-bottom: 24px; }
+.random-match__head .room-title { margin-top: 0; }
+.random-match__head .room-desc { margin: 6px 0 0; }
+.random-match .form-label { display: block; margin: 0 0 12px; }
+.random-match .deck-radios { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.random-match #random-match-btn { max-width: 360px; margin-top: 24px; }
+.room-section-head { margin-bottom: 16px; font: 600 18px var(--font-serif); color: var(--text-muted); }
+
 /* 4文字のコード: 入力欄は 1 つ。上に透明で重ね、文字は 4 つの枠に表示する */
 .code-boxes { position: relative; display: inline-grid; grid-template-columns: repeat(4, 64px); gap: 12px; }
 .code-boxes__box {
@@ -99,6 +109,10 @@
   #cpu-panel.visible { padding: 24px 20px; }
   .lobby-online-head { flex-direction: column; align-items: flex-start; }
   /* スマートフォンではタブで「作る / 入る」を切り替える */
+  .random-match { padding: 24px 20px; margin-bottom: 32px; }
+  .random-match__head { align-items: flex-start; gap: 14px; }
+  .random-match .deck-radios { grid-template-columns: 1fr; }
+  .random-match #random-match-btn { max-width: none; }
   .room-tabs { display: flex; }
   .room-create, .room-join { display: none; padding: 24px 20px; }
   .room-create.visible, .room-join.visible { display: block; }

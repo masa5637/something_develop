@@ -44,4 +44,53 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     get game_url(@room)
     assert_response :success
   end
+
+  test "ランダムマッチ: 相手がいなければ「探しています」の画面、いれば対戦画面へ" do
+    sign_in @host
+    post random_match_games_url, params: { deck_id: @host_deck.id }
+    waiting = Game.waiting_matchmaking.find_by!(user_id: @host.id)
+    assert_redirected_to game_url(waiting)
+    follow_redirect!
+    assert_select ".waiting", /対戦相手を探しています/
+    assert_select "#room-code", false
+
+    sign_in @guest
+    post random_match_games_url, params: { deck_id: @guest_deck.id }
+    assert_redirected_to game_url(waiting)
+    assert waiting.reload.in_progress?
+    assert_equal @guest.id, waiting.guest_id
+  end
+
+  test "ランダムマッチのデッキのエラーは部屋の参加と同じ alert" do
+    sign_in @guest
+    post random_match_games_url
+    assert_redirected_to lobby_index_url
+    assert_equal "デッキを選んでください", flash[:alert]
+  end
+
+  test "ランダムマッチをキャンセルする" do
+    sign_in @host
+    post random_match_games_url, params: { deck_id: @host_deck.id }
+    waiting = Game.waiting_matchmaking.find_by!(user_id: @host.id)
+    delete game_url(waiting)
+    assert_redirected_to lobby_index_url
+    assert_equal "ランダムマッチをやめました", flash[:notice]
+    assert_not Game.exists?(waiting.id)
+  end
+
+  test "待っている人の poll で待っている印が更新される" do
+    sign_in @host
+    post random_match_games_url, params: { deck_id: @host_deck.id }
+    waiting = Game.waiting_matchmaking.find_by!(user_id: @host.id)
+    travel 30.seconds
+    get poll_game_url(waiting), as: :json
+    assert_response :success
+    assert_operator Time.zone.parse(waiting.reload.state["host_seen_at"]), :>, 5.seconds.ago
+  end
+
+  test "部屋を閉じる（ルームコード）の notice は今までどおり" do
+    sign_in @host
+    delete game_url(@room)
+    assert_equal "部屋を閉じました", flash[:notice]
+  end
 end
