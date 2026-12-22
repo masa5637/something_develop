@@ -33,3 +33,11 @@ window.showPanel = showPanel;
 window.hidePanel = hidePanel;
 window.selectDiff = selectDiff;
 window.switchRoomTab = switchRoomTab;
+
+// ホームの「CPU対戦」「オンライン対戦」ボタン（/lobby?mode=cpu など）から来たら、そのパネルを開く
+document.addEventListener("DOMContentLoaded", function () {
+  var mode = new URLSearchParams(location.search).get("mode");
+  if ((mode === "cpu" || mode === "online") && document.getElementById(mode + "-panel")) {
+    showPanel(mode);
+  }
+});
