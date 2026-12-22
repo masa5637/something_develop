@@ -1,0 +1,31 @@
+# モデルと項目の名前（バリデーションのエラー文に使われる）
+# エラー文そのものの日本語訳は rails-i18n の gem に入っている
+ja:
+  activerecord:
+    models:
+      user: ユーザー
+      card: カード
+      deck: デッキ
+      game: 対戦
+    attributes:
+      user:
+        email: メールアドレス
+        username: ユーザー名
+        password: パスワード
+        password_confirmation: パスワード（確認）
+        current_password: 現在のパスワード
+        remember_me: ログイン状態を保持する
+      card:
+        name: カード名
+        card_type: 種類
+        tier: 族
+        attack: 攻撃力
+        defense: 防御力
+        cost: コスト
+        image: 画像
+        effect_target: 効果の対象
+        effect_action: 効果
+        effect_value: 効果の値
+      deck:
+        name: デッキ名
+        cards: カード

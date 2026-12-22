@@ -1,35 +1,60 @@
-<div class="pg">
-  <div class="topbar">
-    <a href="/" class="topbar-logo">ARCANA</a>
-    <%= link_to "← ホームに戻る", root_path, class: "btn-home" %>
+<div class="pg page decks-page">
+  <div class="page-head">
+    <div>
+      <h1 class="page-title section-title">マイデッキ</h1>
+      <p class="page-sub"><%= @decks.size %>個のデッキ</p>
+    </div>
+    <div class="page-head__actions">
+      <%= link_to "＋ 新しいデッキ", new_deck_path, class: "new-deck-btn ds-btn ds-btn--primary" %>
+    </div>
   </div>
 
-  <div class="section">
-    <div class="section-title">マイデッキ</div>
+  <%= render "layouts/flash" %>
 
-    <div class="decks-grid">
-      <% @decks.each do |deck| %>
-        <div class="deck-card">
-          <div class="deck-card-name"><%= deck.name.presence || "名称未設定デッキ" %></div>
-          <div class="deck-card-count"><%= deck.total_count %> / 20枚</div>
-          <div class="deck-card-detail">
-            モンスター <%= deck.monster_count %> ／ 魔法 <%= deck.spell_count %>
-          </div>
-          <div class="deck-card-actions">
-            <%= link_to "編集", edit_deck_path(deck), class: "card-edit-link" %>
-            <%= button_to "削除", deck_path(deck),
-                  method: :delete,
-                  class: "card-delete-btn",
-                  data: { turbo: false },
-                  form: { data: { turbo_confirm: "本当に削除しますか？" } } %>
-          </div>
+  <div class="decks-grid">
+    <% @decks.each do |deck| %>
+      <% ok = deck.valid_for_battle? %>
+      <% preview = deck.cards.first(3) %>
+      <div class="deck-card ds-panel">
+        <div class="deck-fan" aria-hidden="true">
+          <% preview.each do |card| %>
+            <span class="deck-fan__card <%= 'is-spell' if card.spell? %>"><%= card_rune(card) %></span>
+          <% end %>
+          <% (3 - preview.size).times do %>
+            <span class="deck-fan__card is-empty"></span>
+          <% end %>
         </div>
-      <% end %>
 
-      <%= link_to new_deck_path, class: "new-deck-btn" do %>
-        <div class="plus-icon">+</div>
-        デッキを作成
-      <% end %>
-    </div>
+        <div class="deck-card__head">
+          <div class="deck-card-name"><%= deck.name.presence || "名称未設定デッキ" %></div>
+          <span class="ds-badge <%= ok ? 'ds-badge--ok' : 'ds-badge--ng' %>"><%= ok ? "バトル可" : "条件未達" %></span>
+        </div>
+        <div class="deck-card__meta">
+          <span class="deck-card-count"><%= deck.total_count %> / <%= Deck::MAX_CARDS %>枚</span>
+          <span class="deck-card-detail">モンスター <%= deck.monster_count %>・魔法 <%= deck.spell_count %></span>
+        </div>
+        <div class="ds-hp deck-card__bar <%= 'is-low' unless ok %>">
+          <i style="width: <%= hp_percent(deck.total_count, Deck::MAX_CARDS) %>%"></i>
+        </div>
+
+        <div class="deck-card-actions">
+          <%= link_to "編集", edit_deck_path(deck), class: "card-edit-link ds-btn ds-btn--ghost ds-btn--sm" %>
+          <% if ok %>
+            <%= link_to "このデッキで対戦", lobby_index_path(mode: "cpu", deck_id: deck.id), class: "ds-btn ds-btn--primary ds-btn--sm" %>
+          <% else %>
+            <%= link_to "カードを追加", edit_deck_path(deck), class: "ds-btn ds-btn--secondary ds-btn--sm" %>
+          <% end %>
+          <%= button_to "削除", deck_path(deck),
+                method: :delete,
+                class: "card-delete-btn",
+                data: { turbo: false },
+                form: { onsubmit: "return confirm('「#{j deck.name}」を削除しますか？');" } %>
+        </div>
+      </div>
+    <% end %>
+
+    <% if @decks.empty? %>
+      <p class="empty-note">デッキがありません。「新しいデッキ」から作りましょう。</p>
+    <% end %>
   </div>
 </div>

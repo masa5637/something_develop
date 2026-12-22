@@ -1,118 +1,141 @@
 <% decks = current_user.decks.to_a %>
-<% deck_choices = decks.map { |d| ["#{d.name.presence || '名称未設定'}（#{d.total_count}枚）#{d.valid_for_battle? ? '' : ' ※ルール未達'}", d.id] } %>
 <% default_deck = decks.find(&:valid_for_battle?) || decks.first %>
 
-<div class="pg">
-
-  <div class="topbar">
-    <a href="/" class="topbar-logo">ARCANA</a>
-    <div class="topbar-user">ようこそ、召喚師</div>
+<div class="pg page lobby">
+  <div class="page-head">
+    <div>
+      <h1 class="page-title lobby-title">対戦</h1>
+      <p class="page-sub">対戦モードを選択してください</p>
+    </div>
   </div>
 
-  <div class="lobby">
-    <div class="lobby-title">対戦モードを選択</div>
+  <%= render "layouts/flash" %>
 
-    <% if alert.present? %>
-      <div class="lobby-alert"><%= alert %></div>
-    <% end %>
-    <% if notice.present? %>
-      <div class="lobby-notice"><%= notice %></div>
-    <% end %>
-
+  <div class="lobby-layout">
     <!-- モード選択 -->
     <div class="mode-cards" id="mode-cards">
-      <div class="mode-card" onclick="showPanel('cpu')">
-        <div class="mode-icon cpu">🤖</div>
+      <div class="mode-card" id="mode-card-cpu" role="button" tabindex="0" onclick="showPanel('cpu')"
+           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPanel('cpu')}">
+        <div class="mode-icon cpu">機</div>
         <div class="mode-meta">
           <div class="mode-name">CPU対戦</div>
           <div class="mode-desc">難易度を選んでCPUと戦う</div>
         </div>
         <div class="mode-arrow">›</div>
       </div>
-      <div class="mode-card" onclick="showPanel('online')">
-        <div class="mode-icon online">⚔️</div>
+      <div class="mode-card" id="mode-card-online" role="button" tabindex="0" onclick="showPanel('online')"
+           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPanel('online')}">
+        <div class="mode-icon online">対</div>
         <div class="mode-meta">
           <div class="mode-name">オンライン対戦</div>
           <div class="mode-desc">部屋を作ってコードで招待</div>
         </div>
         <div class="mode-arrow">›</div>
       </div>
+
+      <div class="ds-panel lobby-rules">
+        <h2 class="ds-heading">デッキのルール</h2>
+        <p><%= Deck::MAX_CARDS %>枚以内・モンスター5枚以上・魔法5枚以上・300族は<%= Deck::MAX_TIER_300 %>枚まで</p>
+      </div>
     </div>
 
-    <!-- CPU難易度パネル -->
-    <div class="panel" id="cpu-panel">
-      <div class="panel-title">難易度を選択</div>
-      <div class="difficulty-row">
-        <div class="diff-btn easy" onclick="selectDiff(this, 'easy')">弱</div>
-        <div class="diff-btn mid"  onclick="selectDiff(this, 'mid')">中</div>
-        <div class="diff-btn hard" onclick="selectDiff(this, 'hard')">強</div>
+    <!-- CPU対戦の準備 -->
+    <div class="panel ds-panel" id="cpu-panel">
+      <h2 class="panel-title lobby-panel-title">CPU対戦の準備</h2>
+
+      <div class="form-label">難易度</div>
+      <div class="difficulty-row ds-segmented">
+        <div class="diff-btn easy" role="button" tabindex="0" onclick="selectDiff(this, 'easy')">弱</div>
+        <div class="diff-btn mid"  role="button" tabindex="0" onclick="selectDiff(this, 'mid')">中</div>
+        <div class="diff-btn hard" role="button" tabindex="0" onclick="selectDiff(this, 'hard')">強</div>
       </div>
 
       <%= form_with url: games_path, method: :post, local: true do |f| %>
         <%= f.hidden_field :difficulty, id: "difficulty-input" %>
-        <%= f.hidden_field :deck_id, value: decks.first&.id %>
-        <%= f.submit "対戦開始", class: "start-btn", id: "start-cpu-btn" %>
+        <div class="form-label">使用するデッキ</div>
+        <% if decks.empty? %>
+          <div class="lobby-note">デッキがありません。<%= link_to "デッキを作成する", new_deck_path %></div>
+        <% else %>
+          <%= render "lobby/deck_radios", f: f, decks: decks, selected: (decks.find { |d| d.id.to_s == params[:deck_id].to_s } || decks.first), prefix: "cpu" %>
+        <% end %>
+        <%= f.submit "対戦開始", class: "start-btn ds-btn ds-btn--primary ds-btn--block", id: "start-cpu-btn", disabled: true %>
+        <p class="lobby-hint">難易度を選ぶと対戦を開始できます</p>
       <% end %>
-
-      <button class="back-btn" onclick="hidePanel('cpu')">← 戻る</button>
     </div>
 
-    <!-- オンライン対戦パネル -->
+    <!-- オンライン対戦 -->
     <div class="panel" id="online-panel">
+      <div class="lobby-online-head">
+        <p class="lobby-note">オンライン対戦では、ルールを満たしたデッキだけ使えます。</p>
+        <button type="button" class="back-btn ds-btn ds-btn--link" onclick="hidePanel('online')">‹ 対戦モードに戻る</button>
+      </div>
+
       <% if decks.empty? %>
-        <div class="lobby-note">
+        <div class="ds-panel lobby-note">
           オンライン対戦にはデッキが必要です。
           <%= link_to "デッキを作成する", new_deck_path %>
         </div>
       <% else %>
-        <div class="room-tabs">
-          <button class="room-tab active" id="tab-create" onclick="switchRoomTab('create')">部屋を作る</button>
-          <button class="room-tab" id="tab-join" onclick="switchRoomTab('join')">部屋に入る</button>
+        <div class="room-tabs ds-segmented">
+          <button type="button" class="room-tab active" id="tab-create" onclick="switchRoomTab('create')">部屋を作る</button>
+          <button type="button" class="room-tab" id="tab-join" onclick="switchRoomTab('join')">部屋に入る</button>
         </div>
 
-        <!-- 部屋作成 -->
-        <div class="room-create visible" id="room-create">
-          <%= form_with url: create_room_games_path, method: :post, local: true do |f| %>
-            <div class="field">
-              <label>使用するデッキ</label>
-              <%= f.select :deck_id, deck_choices, selected: default_deck&.id %>
-            </div>
-            <%= f.submit "部屋を作成", class: "start-btn visible" %>
-          <% end %>
-          <div class="lobby-note">作成するとルームコードが表示されます。相手にコードを伝えてください。</div>
-        </div>
+        <div class="room-grid">
+          <!-- 部屋作成 -->
+          <div class="room-create ds-panel visible" id="room-create">
+            <div class="room-rune">作</div>
+            <h2 class="room-title">部屋を作る</h2>
+            <p class="room-desc">作成するとルームコードが表示されます。相手にコードを伝えてください。</p>
+            <%= form_with url: create_room_games_path, method: :post, local: true do |f| %>
+              <div class="form-label">使用するデッキ</div>
+              <%= render "lobby/deck_radios", f: f, decks: decks, selected: default_deck, prefix: "create" %>
+              <%= f.submit "部屋を作成", class: "start-btn visible ds-btn ds-btn--primary ds-btn--block" %>
+            <% end %>
+          </div>
 
-        <!-- 部屋参加 -->
-        <div class="room-join" id="room-join">
-          <%= form_with url: join_room_games_path, method: :post, local: true do |f| %>
-            <div class="field">
-              <label>ルームコード</label>
-              <%= f.text_field :room_code,
-                    class: "input-field",
-                    placeholder: "4文字のコード",
-                    maxlength: 4,
-                    autocomplete: "off",
-                    oninput: "this.value=this.value.toUpperCase()" %>
-            </div>
-            <div class="field">
-              <label>使用するデッキ</label>
-              <%= f.select :deck_id, deck_choices, selected: default_deck&.id %>
-            </div>
-            <%= f.submit "参加する", class: "join-btn" %>
-          <% end %>
+          <!-- 部屋参加 -->
+          <div class="room-join ds-panel" id="room-join">
+            <div class="room-rune is-arcane">入</div>
+            <h2 class="room-title">部屋に入る</h2>
+            <p class="room-desc">相手から聞いた4文字のコードを入力してください。</p>
+            <%= form_with url: join_room_games_path, method: :post, local: true do |f| %>
+              <label class="form-label" for="room_code">ルームコード</label>
+              <div class="code-boxes">
+                <%= f.text_field :room_code,
+                      class: "input-field code-boxes__input",
+                      placeholder: "4文字のコード",
+                      maxlength: 4,
+                      autocomplete: "off",
+                      spellcheck: false,
+                      oninput: "this.value=this.value.toUpperCase()" %>
+                <% 4.times do %><span class="code-boxes__box" aria-hidden="true"></span><% end %>
+              </div>
+              <div class="form-label">使用するデッキ</div>
+              <%= render "lobby/deck_radios", f: f, decks: decks, selected: default_deck, prefix: "join" %>
+              <%= f.submit "参加する", class: "join-btn ds-btn ds-btn--secondary ds-btn--block" %>
+            <% end %>
+          </div>
         </div>
-
-        <div class="lobby-note">オンライン対戦では、ルールを満たしたデッキだけ使えます。</div>
       <% end %>
-
-      <button class="back-btn" onclick="hidePanel('online')">← 戻る</button>
     </div>
-
-    <!-- 下部ボタン -->
-    <div class="bottom-btns">
-      <button class="btn-deck" onclick="location.href='/cards'">🃏 カードを編集する</button>
-      <button class="btn-home" onclick="location.href='/'">← ホームに戻る</button>
-    </div>
-
   </div>
 </div>
+
+<script>
+  // ルームコードの入力欄の文字を 4 つの枠に表示する（入力欄そのものは 1 つのまま）
+  (function () {
+    var input = document.querySelector(".code-boxes__input");
+    if (!input) return;
+    var boxes = document.querySelectorAll(".code-boxes__box");
+    function paint() {
+      var v = input.value;
+      boxes.forEach(function (b, i) {
+        b.textContent = v[i] || "";
+        b.classList.toggle("is-cursor", document.activeElement === input && i === Math.min(v.length, 3));
+      });
+    }
+    ["input", "focus", "blur", "keyup"].forEach(function (e) { input.addEventListener(e, paint); });
+    paint();
+  })();
+</script>

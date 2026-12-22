@@ -1,10 +1,17 @@
-<%# 使い方: render "games/field_card", m: m, extra: "acting", detail: true %>
+<%# 使い方: render "games/field_card", m: m, extra: "acting", detail: true
+    extra の状態（acting / summoned / hit / targetable / attacked / selected-attacker）に
+    デザインの演出クラス（fx-* / is-*）を合わせて付ける %>
 <% card = m[:card] %>
-<div class="fcard <%= local_assigns[:extra] %>"
+<% states = local_assigns[:extra].to_s.split %>
+<% fx = { "acting" => "fx-lunge", "summoned" => "fx-summon", "hit" => "fx-hit",
+          "targetable" => "is-targetable", "attacked" => "is-attacked", "selected-attacker" => "is-selected" } %>
+<% max_hp = card.tier.to_i %>
+<div class="fcard <%= local_assigns[:extra] %> <%= states.filter_map { |s| fx[s] }.join(' ') %>"
   <% if local_assigns[:detail] %>
      data-detail
      data-name="<%= card.name %>"
      data-image="<%= card.image.attached? ? url_for(card.image) : '' %>"
+     data-rune="<%= card_rune(card) %>"
      data-tier="<%= card.tier %>"
      data-atk="<%= m[:atk] %>"
      data-base-atk="<%= card.attack %>"
@@ -12,20 +19,22 @@
      data-hp="<%= m[:current_hp] %>"
      data-max-hp="<%= card.tier %>"
      data-cost="<%= card.cost %>"
+     role="button" tabindex="0" title="カード詳細"
   <% end %>>
   <div class="fcard-img">
     <% if card.image.attached? %>
-      <%= image_tag card.image, class: "card-img-tag" %>
+      <%= image_tag card.image, class: "card-img-tag", alt: "" %>
     <% else %>
-      <span class="fcard-rune">⬡</span>
+      <span class="fcard-rune"><%= card_rune(card) %></span>
     <% end %>
   </div>
   <div class="fcard-footer">
     <div class="fcard-name"><%= card.name %></div>
     <div class="fcard-stats">
-      <span class="fstat a">A:<%= m[:atk] %></span>
-      <span class="fstat de">D:<%= card.defense %></span>
-      <span class="fstat hp">HP:<%= m[:current_hp] %></span>
+      <span class="fstat a ds-atk" title="攻撃力"><%= icon("sword", size: 11) %><%= m[:atk] %></span>
+      <span class="fstat de ds-def" title="防御力"><%= icon("shield", size: 11) %><%= card.defense %></span>
     </div>
+    <div class="ds-hp fcard-hp <%= hp_level(m[:current_hp], max_hp) %>"><i style="width: <%= hp_percent(m[:current_hp], max_hp) %>%"></i></div>
+    <div class="fstat hp fcard-hpnum">HP <%= m[:current_hp] %></div>
   </div>
 </div>

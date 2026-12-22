@@ -1,0 +1,25 @@
+/* W04 設定（devise/registrations/edit） */
+.settings .ds-panel + .ds-panel { margin-top: 24px; }
+.settings-profile { display: flex; align-items: center; gap: 24px; padding: 28px 32px; }
+.settings-profile__avatar { width: 72px; height: 72px; font-size: 32px; }
+.settings-profile__text { min-width: 0; }
+.settings-profile__name  { font: 700 22px var(--font-sans); }
+.settings-profile__email { margin-top: 4px; color: var(--text-muted); overflow-wrap: anywhere; }
+
+.settings-form { padding: 28px 32px; }
+.settings-form .ds-heading { margin-bottom: 24px; }
+.settings-form__row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.settings-form .actions { margin-top: 8px; }
+
+.settings-actions { display: flex; gap: 16px; margin-top: 24px; }
+.settings-actions .ds-btn { min-width: 220px; }
+.settings-actions .ds-btn--danger { background: rgba(212,115,106,.1); }
+.settings-back { display: inline-block; margin-top: 32px; }
+
+@media (max-width: 640px) {
+  .settings-profile, .settings-form { padding: 20px; }
+  .settings-profile__avatar { width: 56px; height: 56px; font-size: 24px; }
+  .settings-form__row { grid-template-columns: 1fr; }
+  .settings-actions { flex-direction: column; }
+  .settings-actions .ds-btn { width: 100%; min-width: 0; }
+}

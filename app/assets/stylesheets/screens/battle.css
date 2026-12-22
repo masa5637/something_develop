@@ -1,0 +1,244 @@
+/* WB01–WB05 バトル画面（games/show） */
+.battle { min-height: 100vh; }
+
+/* ---- 上のバー ---- */
+.battle-bar {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
+  height: 64px; padding: 0 32px; background: var(--bg-deep); border-bottom: 1px solid var(--border-soft);
+}
+.battle-bar__turn { display: flex; align-items: center; gap: 16px; }
+.turn-badge {
+  height: 40px; padding: 0 20px; display: inline-flex; align-items: center; border-radius: var(--radius-sm);
+  font: 700 15px var(--font-sans); letter-spacing: .06em;
+  background: rgba(212,115,106,.12); color: var(--attack); border: 1px solid rgba(212,115,106,.6);
+}
+.turn-badge.my-turn { background: var(--gold); color: var(--on-gold); border-color: var(--gold); }
+.turn-badge.is-over { opacity: .5; }
+.battle-bar__count { color: var(--text-muted); font: 500 15px var(--font-num); white-space: nowrap; }
+.topbar-actions { justify-self: end; display: flex; gap: 10px; }
+.topbar-actions .ds-btn { height: 40px; }
+
+/* ---- 全体 ---- */
+.battle-layout {
+  max-width: 1440px; margin: 0 auto; padding: 24px 32px 48px;
+  display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 28px; align-items: start;
+}
+.battle-side { display: flex; flex-direction: column; gap: 20px; }
+
+/* ---- プレイヤー ---- */
+.player-strip { padding: 20px 24px; }
+.player-strip__head { display: flex; align-items: center; gap: 16px; }
+.player-strip .avatar {
+  width: 56px; height: 56px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  font: 700 24px var(--font-serif); border: 2px solid;
+}
+.player-strip.is-foe .avatar { background: #5A2A2E; color: #F3D0CC; border-color: var(--attack); }
+.player-strip.is-me .avatar  { background: #4A4026; color: var(--gold-light); border-color: var(--gold); }
+.player-meta { min-width: 0; }
+.pname { font: 600 17px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-num { font: 800 19px var(--font-num); color: var(--heal); }
+.hp-num.is-mid { color: var(--gold); }
+.hp-num.is-low { color: var(--attack); }
+.hp-row { margin: 14px 0 12px; }
+.hp-bar-bg.ds-hp { height: 10px; border-radius: 2px; }
+
+.cost-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.cost-pips { display: flex; gap: 3px; }
+.cost-pip {
+  width: 15px; height: 15px; background: var(--surface-2);
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+.cost-pip.on { background: var(--defense); }
+.cost-num { font: 700 14px var(--font-num); color: var(--defense); white-space: nowrap; }
+.count-row { display: flex; gap: 16px; margin-top: 10px; }
+.count-chip { font-size: 14px; color: var(--text-muted); }
+.count-chip b, .count-chip strong { font: 600 14px var(--font-num); color: var(--text-muted); margin-left: 4px; }
+
+/* ---- ログ ---- */
+.battle-log { padding: 20px 24px; }
+.battle-log .ds-heading { margin-bottom: 12px; color: var(--text-muted); }
+.log-multi { display: flex; flex-direction: column; gap: 10px; }
+.log-line { font-size: 14px; line-height: 1.55; color: var(--text-muted); }
+.log-line.latest { color: var(--text); }
+
+/* ---- フィールド ---- */
+.battle-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.zone-block {
+  position: relative; padding: 28px 24px 20px; border-radius: 24px;
+  background: rgba(23,21,42,.55); border: 1px solid var(--border-soft);
+}
+.enemy-col { background: rgba(60,28,40,.28); border-color: rgba(212,115,106,.22); }
+.my-col    { background: rgba(40,34,22,.3);  border-color: rgba(201,184,122,.2); }
+.zone-label {
+  position: absolute; top: -9px; left: 24px; padding: 0 8px;
+  font: 600 12px var(--font-sans); letter-spacing: .16em; color: var(--gold-dark); background: var(--bg);
+}
+.enemy-col .zone-label { color: var(--attack); }
+.zone-cards { display: flex; justify-content: center; gap: 16px; min-height: 150px; }
+.empty-slot { width: 112px; height: 160px; border: 1px dashed var(--border); border-radius: var(--radius-md); opacity: .6; }
+
+.fcard-button { background: none; border: 0; padding: 0; cursor: pointer; border-radius: var(--radius-md); }
+.fcard-button:disabled { cursor: default; }
+.fcard {
+  position: relative; width: 112px; height: 160px; padding: 6px; border-radius: var(--radius-md);
+  background: var(--card-bg); border: 2px solid var(--card-ink); color: var(--text);
+  display: flex; flex-direction: column; gap: 4px; text-align: center;
+}
+.fcard::before { content: ""; position: absolute; inset: 3px; border: 1px solid rgba(201,184,122,.33); border-radius: 4px; pointer-events: none; }
+.fcard[data-detail] { cursor: pointer; }
+.fcard-button:not(:disabled):hover .fcard, .fcard[data-detail]:hover { border-color: var(--gold); }
+.fcard-img {
+  position: relative; height: 62px; flex: none; border-radius: 2px; overflow: hidden;
+  background: var(--hatch), var(--art-bg); border: 1px solid rgba(201,184,122,.27);
+  display: grid; place-items: center; font: 700 32px/1 var(--font-serif); color: var(--gold-light);
+}
+.fcard-footer { position: relative; display: flex; flex-direction: column; gap: 3px; flex: 1; }
+.fcard-name { font: 600 11px var(--font-serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fcard-stats { display: flex; justify-content: space-around; font: 700 12px var(--font-num); }
+.fcard-stats span { display: inline-flex; align-items: center; gap: 2px; }
+.fcard-hp { height: 5px; margin: 1px 4px 0; }
+.fcard-hpnum { font: 700 11px var(--font-num); color: var(--text); }
+.fcard.is-selected { transform: translateY(-10px); border-color: var(--gold); }
+.fcard.is-attacked { opacity: .5; }
+
+.vs-bar { display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 8px 48px; }
+.vs-line { flex: 1; height: 1px; background: var(--border); }
+.vs-txt { font: 600 18px "Cinzel", var(--font-serif); letter-spacing: .2em; color: var(--gold-dark); }
+.battle-prompt {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
+  padding: 10px 16px; border-radius: var(--radius-sm); font: 600 15px var(--font-sans);
+  background: rgba(212,115,106,.1); border: 1px solid rgba(212,115,106,.5); color: var(--text);
+}
+.battle-prompt .sp { color: var(--arcane-light); }
+
+/* ---- 手札 ---- */
+.hand-area { margin-top: 28px; }
+.hand-label { text-align: center; font: 600 15px var(--font-sans); color: var(--text-muted); letter-spacing: .06em; margin-bottom: 14px; }
+.hand-label__cost { margin-left: 16px; color: var(--defense); }
+.hand-row { display: flex; justify-content: center; gap: 16px; padding: 12px 0 4px; flex-wrap: wrap; }
+.hcard-button { background: none; border: 0; padding: 0; cursor: pointer; border-radius: var(--radius-md); transition: transform .15s; }
+.hcard-button:not(:disabled):hover { transform: translateY(-12px); }
+.hcard-button:not(:disabled):hover .ds-card { border-color: var(--gold-light); box-shadow: var(--glow-gold); }
+.hcard-button:disabled { cursor: default; }
+.hcard-button:disabled .ds-card { filter: saturate(.4) brightness(.65); }
+.hcard .card-face--sm { width: 124px; min-height: 176px; }
+.empty-deck-msg { color: var(--text-dim); padding: 40px 0; }
+
+/* ---- カード詳細（相手のモンスターをクリック） ---- */
+.detail-modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; }
+.detail-backdrop { position: absolute; inset: 0; background: rgba(8,7,12,.72); }
+.detail-panel {
+  position: relative; width: 100%; max-width: 400px; padding: 28px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-panel);
+}
+.detail-close { position: absolute; top: 12px; right: 14px; width: 36px; height: 36px; background: none; border: 0; color: var(--text-muted); font-size: 24px; cursor: pointer; }
+.detail-close:hover { color: var(--text); }
+.detail-label-top { margin-bottom: 14px; }
+.detail-img {
+  aspect-ratio: 10 / 7; border-radius: var(--radius-sm); overflow: hidden; display: grid; place-items: center;
+  background: var(--hatch), var(--art-bg); border: 1px solid rgba(201,184,122,.27);
+  font: 700 96px/1 var(--font-serif); color: var(--gold-light);
+}
+.detail-img img { width: 100%; height: 100%; object-fit: cover; }
+.detail-name { margin-top: 18px; font: 700 22px var(--font-sans); }
+.detail-type { margin-top: 4px; color: var(--gold); font-size: 14px; }
+.detail-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 18px; }
+.detail-stat { display: flex; flex-direction: column; align-items: center; padding: 10px 4px; background: #0E0C15; border: 1px solid var(--border-soft); border-radius: var(--radius-md); }
+.detail-label { font-size: 11px; color: var(--text-muted); letter-spacing: .1em; }
+.detail-val { font: 800 16px var(--font-num); white-space: nowrap; }
+.detail-val.atk { color: var(--attack); }
+.detail-val.def { color: var(--defense); }
+.detail-val.hp { color: var(--heal); }
+.detail-val.cost { color: var(--defense); }
+
+/* ---- 勝敗 ---- */
+.game-over-banner {
+  position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px;
+  background: rgba(8,7,12,.82); overflow: hidden;
+}
+/* 勝利の放射状の光（バトルの演出の中なので光を使う） */
+.game-over-rays {
+  position: absolute; left: 50%; top: 42%; width: 1600px; height: 1600px; transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(from 0deg, rgba(201,184,122,.1) 0deg 3deg, transparent 3deg 18deg);
+  -webkit-mask: radial-gradient(circle, #000 0 10%, transparent 55%); mask: radial-gradient(circle, #000 0 10%, transparent 55%);
+  animation: ds-spin-slow 40s linear infinite;
+}
+.game-over-banner.is-lose .game-over-rays { display: none; }
+@keyframes ds-spin-slow { to { transform: translate(-50%, -50%) rotate(360deg); } }
+.game-over-inner { position: relative; width: 100%; max-width: 560px; text-align: center; animation: ds-pop .6s ease both; }
+.game-over-sub { font: 600 22px "Cinzel", var(--font-serif); letter-spacing: .6em; margin-right: -.6em; color: var(--gold); }
+.game-over-title {
+  margin-top: 4px; font: 700 128px/1.1 var(--font-serif); color: var(--gold-light);
+  text-shadow: var(--glow-gold);
+}
+.is-lose .game-over-sub { color: var(--text-muted); }
+.is-lose .game-over-title { color: var(--text-muted); text-shadow: none; }
+.game-over-stats {
+  margin: 28px auto 0; padding: 12px 28px; text-align: left;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+}
+.game-over-stats div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; }
+.game-over-stats dt { color: var(--text-muted); }
+.game-over-stats dd { font: 700 18px var(--font-num); }
+.game-over-stats dd.is-win { color: var(--heal); }
+.game-over-stats dd.is-lose { color: var(--attack); }
+.game-over-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 28px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .game-over-rays, .game-over-inner { animation: none; }
+  .hcard-button:not(:disabled):hover { transform: none; }
+}
+
+/* ---- 狭い画面 ---- */
+@media (max-width: 1100px) {
+  /* 相手・自分のパネルを上に並べ、フィールドと手札、最後にログ */
+  .battle-layout { grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px 16px 40px; }
+  .battle-side { display: contents; }
+  .battle-side .is-foe { order: 1; }
+  .battle-side .is-me  { order: 2; }
+  .battle-main { order: 3; grid-column: 1 / -1; }
+  .battle-log  { order: 4; grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .battle-bar { grid-template-columns: auto 1fr; height: auto; padding: 10px 12px; row-gap: 8px; }
+  .battle-bar .app-logo { font-size: 18px; }
+  .battle-bar__turn { justify-self: end; gap: 8px; }
+  .turn-badge { height: 32px; padding: 0 10px; font-size: 13px; }
+  .battle-bar__count { font-size: 13px; }
+  .topbar-actions { grid-column: 1 / -1; justify-self: stretch; }
+  .topbar-actions form, .topbar-actions .button_to { flex: 1; }
+  .topbar-actions .ds-btn { width: 100%; height: 38px; }
+
+  .battle-layout { gap: 10px; }
+  .player-strip { padding: 12px; }
+  .player-strip .avatar { width: 36px; height: 36px; font-size: 16px; }
+  .player-strip__head { gap: 8px; }
+  .pname { font-size: 13px; }
+  .hp-num { font-size: 14px; }
+  .hp-row { margin: 8px 0; }
+  .cost-pip { width: 9px; height: 9px; }
+  .cost-pips { gap: 1px; }
+  .cost-num, .count-chip, .count-chip b { font-size: 11px; }
+  .count-row { gap: 10px; margin-top: 6px; }
+  .battle-log { padding: 14px 16px; }
+  .battle-log .log-line:not(.latest):nth-last-child(n+4) { display: none; }
+
+  .zone-block { padding: 20px 6px 12px; border-radius: 14px; }
+  .zone-cards { gap: 4px; min-height: 0; }
+  .fcard, .empty-slot { width: 64px; height: 100px; }
+  .fcard { padding: 3px; gap: 2px; }
+  .fcard-img { height: 36px; font-size: 20px; }
+  .fcard-name { font-size: 9px; }
+  .fcard-stats { font-size: 9px; }
+  .fcard-stats .ds-icon { display: none; }
+  .fcard-hpnum { font-size: 9px; }
+  .vs-bar { min-height: 44px; padding: 6px 0; }
+  .battle-prompt { font-size: 13px; }
+
+  .hand-area { margin-top: 16px; }
+  .hand-row { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; gap: 8px; padding: 12px 4px 8px; }
+  .hcard .card-face--sm { width: 104px; min-height: 150px; }
+
+  .game-over-title { font-size: 84px; }
+  .game-over-actions { grid-template-columns: 1fr; }
+}

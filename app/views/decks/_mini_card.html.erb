@@ -1,15 +1,2 @@
-<div class="mini-card-img">
-  <% if card.image.attached? %>
-    <%= image_tag card.image, class: "card-img-tag" %>
-  <% else %>
-    <span class="mini-card-rune"><%= card.monster? ? "⬡" : "✦" %></span>
-  <% end %>
-</div>
-<div class="mini-card-footer">
-  <div class="mini-card-name"><%= card.name %></div>
-  <% if card.monster? %>
-    <span class="mini-card-sub"><%= card.tier %>族 A<%= card.attack %>/D<%= card.defense %></span>
-  <% else %>
-    <span class="mini-card-sub sp">魔法</span>
-  <% end %>
-</div>
+<%# デッキ編集のカード（小さいカードの表面） %>
+<%= render "cards/face", card: card, size: "sm" %>

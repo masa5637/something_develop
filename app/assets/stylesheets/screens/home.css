@@ -1,0 +1,51 @@
+/* W03 ホーム */
+.home-grid {
+  display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start;
+}
+.home-hero { grid-column: 1; min-height: 240px; padding: 48px 56px; overflow: hidden; background: #1A1626; }
+.home-hero__mark { right: 64px; top: 50%; transform: translateY(-50%); font-size: 180px; color: rgba(201,184,122,.08); }
+.home-hero__title { position: relative; font: 700 44px/1.2 var(--font-serif); color: var(--gold-light); letter-spacing: .06em; }
+.home-hero__sub   { position: relative; margin-top: 16px; color: var(--text-muted); }
+.home-hero__btns  { position: relative; margin-top: 24px; display: flex; gap: 12px; flex-wrap: wrap; }
+
+.home-stats { grid-column: 2; grid-row: 1; padding: 28px 32px; }
+.home-stats__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 16px; margin-top: 24px; text-align: center; }
+.home-stats__grid div { display: flex; flex-direction: column-reverse; gap: 4px; }
+.home-stats__grid dt { font-size: 13px; color: var(--text-muted); }
+.home-stats__grid dd { font: 800 34px/1 var(--font-num); }
+.home-stats__grid .is-gold { color: var(--gold-light); }
+.home-stats__grid .is-win  { color: var(--heal); }
+.home-stats__grid .is-lose { color: var(--attack); }
+
+.home-resume {
+  grid-column: 1;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 20px 28px; border-radius: var(--radius-lg);
+  background: #211B42; border: 1px solid rgba(154,112,224,.55);
+}
+.home-resume__title { font: 700 16px var(--font-sans); color: var(--text); }
+.home-resume__meta  { margin-top: 4px; font-size: 13px; color: var(--text-muted); }
+
+.home-lists { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); gap: 24px; margin-top: 32px; }
+.home-list { list-style: none; }
+.home-list__row { display: flex; align-items: center; gap: 14px; padding: 10px 0; }
+.home-list__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-list__deck { font-weight: 700; }
+.home-list__deck:hover { color: var(--gold); }
+.home-list__deck.is-dim { color: var(--text-muted); }
+.home-list__meta { color: var(--text-dim); font: 500 14px var(--font-num); }
+.home-empty { color: var(--text-muted); font-size: 14px; }
+
+@media (max-width: 1000px) {
+  .home-grid, .home-lists { grid-template-columns: 1fr; }
+  .home-hero, .home-stats, .home-resume { grid-column: 1; grid-row: auto; }
+}
+@media (max-width: 640px) {
+  .home-hero { padding: 28px 24px; min-height: 0; }
+  .home-hero__title { font-size: 32px; }
+  .home-hero__mark { font-size: 120px; right: 12px; }
+  .home-stats { padding: 24px; }
+  .home-stats__grid { grid-template-columns: repeat(4, 1fr); }
+  .home-stats__grid dd { font-size: 26px; }
+  .home-resume { flex-direction: column; align-items: stretch; padding: 20px; }
+}

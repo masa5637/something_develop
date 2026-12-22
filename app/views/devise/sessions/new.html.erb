@@ -1,40 +1,47 @@
-<div class="pg">
-  <a href="/" class="logo">ARCANA</a>
-  <div class="logo-sub">Card Battle</div>
+<% content_for :no_header, true %>
+<div class="pg auth">
+  <div class="auth__brand">
+    <span class="auth__watermark" aria-hidden="true">戦</span>
+    <a href="/" class="logo auth__logo">ARCANA</a>
+    <div class="logo-sub auth__logo-sub">Card Battle</div>
+  </div>
 
-  <div class="form-wrapper">
-    <div class="tabs">
-      <div class="tab active">ログイン</div>
-      <a href="<%= new_user_registration_path %>" class="tab">新規登録</a>
-    </div>
-
-    <div class="card">
-      <%= form_for(resource, as: resource_name, url: session_path(resource_name)) do |f| %>
-        <div class="field">
-          <label>メールアドレス</label>
-          <%= f.email_field :email, placeholder: "your@email.com", autocomplete: "email" %>
-        </div>
-
-        <div class="field">
-          <label>パスワード</label>
-          <%= f.password_field :password, placeholder: "••••••••", autocomplete: "current-password" %>
-        </div>
-
-        <label class="remember-row">
-          <%= f.check_box :remember_me, checked: true %>
-          ログイン状態を保持する
-        </label>
-
-        <%= f.submit "ログイン", class: "btn-main" %>
-      <% end %>
-
-      <div class="divider">
-        <div class="divider-line"></div>
-        <div class="divider-text">OR</div>
-        <div class="divider-line"></div>
+  <div class="form-wrapper auth__main">
+    <div class="ds-panel auth__panel">
+      <div class="tabs ds-segmented auth__tabs">
+        <div class="tab active is-on">ログイン</div>
+        <a href="<%= new_user_registration_path %>" class="tab">新規登録</a>
       </div>
 
-      <a href="<%= new_user_registration_path %>" class="btn-guest">新規登録はこちら</a>
+      <div class="card">
+          <%= render "layouts/flash" %>
+        <%= form_for(resource, as: resource_name, url: session_path(resource_name)) do |f| %>
+          <div class="field form-field">
+            <label for="user_email">メールアドレス</label>
+            <%= f.email_field :email, placeholder: "your@email.com", autocomplete: "email", class: "ds-input" %>
+          </div>
+
+          <div class="field form-field">
+            <label for="user_password">パスワード</label>
+            <%= f.password_field :password, placeholder: "••••••••", autocomplete: "current-password", class: "ds-input" %>
+          </div>
+
+          <label class="remember-row auth__check">
+            <%= f.check_box :remember_me, checked: true %>
+            ログイン状態を保持する
+          </label>
+
+          <%= f.submit "ログイン", class: "btn-main ds-btn ds-btn--primary ds-btn--block" %>
+        <% end %>
+
+        <div class="divider auth__divider">
+          <div class="divider-line"></div>
+          <div class="divider-text">OR</div>
+          <div class="divider-line"></div>
+        </div>
+
+        <a href="<%= new_user_registration_path %>" class="btn-guest ds-btn ds-btn--secondary ds-btn--block">新規登録はこちら</a>
+      </div>
     </div>
   </div>
 </div>
