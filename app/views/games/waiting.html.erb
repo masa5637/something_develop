@@ -1,4 +1,15 @@
 <div class="pg page wait-page">
+  <% if @game.matchmaking? %>
+  <div class="wait-wrap ds-panel ds-panel--hero is-matchmaking">
+    <div class="lobby-title wait-title">ランダムマッチ</div>
+    <div class="wait-spinner" aria-hidden="true"></div>
+    <div class="waiting">対戦相手を<span>探しています</span>…</div>
+    <p class="wait-hint">相手が見つかると、自動で対戦が始まります。この画面を開いたままお待ちください。</p>
+    <div class="wait-actions">
+      <%= button_to "キャンセル", game_path(@game), method: :delete, data: { turbo: false }, class: "back-btn ds-btn ds-btn--secondary" %>
+    </div>
+  </div>
+  <% else %>
   <div class="wait-wrap ds-panel ds-panel--hero">
     <div class="lobby-title wait-title">部屋を作成しました</div>
 
@@ -16,8 +27,10 @@
       <%= button_to "部屋を閉じる", game_path(@game), method: :delete, data: { turbo: false }, class: "back-btn ds-btn ds-btn--secondary" %>
     </div>
   </div>
+  <% end %>
 </div>
 
+<% unless @game.matchmaking? %>
 <script>
   document.getElementById("copy-btn").addEventListener("click", function () {
     var btn = this;
@@ -43,5 +56,6 @@
     }
   });
 </script>
+<% end %>
 
 <%= render "games/poll", interval: 2000 %>

@@ -19,6 +19,8 @@
 .waiting { font-size: 17px; letter-spacing: .06em; }
 .wait-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 32px; }
 .wait-actions .ds-btn { width: 100%; }
+.is-matchmaking .wait-actions { grid-template-columns: minmax(0, 280px); justify-content: center; }
+.is-matchmaking .wait-hint { margin-top: 12px; }
 
 @media (prefers-reduced-motion: reduce) {
   .wait-spinner { animation-duration: 3s; }
