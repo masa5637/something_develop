@@ -39,6 +39,7 @@ final class MockGame {
     var guestName: String?
     var status = "in_progress"
     var roomCode: String?
+    var matchmaking = false
     var hostDeck: [Int] = []
     var guestDeck: [Int] = []
     var state = State()
@@ -73,6 +74,7 @@ final class MockGame {
         if first == .cpu { state.cpuPhase = "start" }
         status = "in_progress"
         roomCode = nil
+        matchmaking = false
         save()
     }
 
@@ -412,7 +414,8 @@ final class MockGame {
 
     func serialize() -> GameState {
         if status == "waiting" {
-            return GameState(id: id, mode: mode, status: status, version: versionString, roomCode: roomCode)
+            return GameState(id: id, mode: mode, status: status, version: versionString, roomCode: roomCode,
+                             matchmaking: matchmaking)
         }
         let viewer = Side.player
         let myTurn = acting(viewer)

@@ -14,7 +14,7 @@ struct BattleModeView: View {
                     modeRow(rune: "機", title: "CPU対戦", detail: "難易度を選んでCPUと戦う", accent: Theme.defense)
                 }
                 NavigationLink(value: LobbyRoute.online) {
-                    modeRow(rune: "対", title: "オンライン対戦", detail: "部屋を作ってコードで招待", accent: Theme.arcane)
+                    modeRow(rune: "対", title: "オンライン対戦", detail: "ランダムマッチ・ルームコードで対戦", accent: Theme.arcane)
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text("デッキのルール").font(ArcanaFont.serif(14)).tracking(1).foregroundStyle(Theme.gold)
@@ -150,11 +150,13 @@ struct CPUSetupView: View {
     }
 }
 
-/// Telas 08, 09 e 10: オンライン対戦（部屋を作る / 待機中 / 部屋に入る）.
+/// Telas 08, 09 e 10: オンライン対戦（ランダムマッチ / 部屋を作る / 待機中 / 部屋に入る）.
+/// Modos: 2 = ランダムマッチ (POST games/rooms/random), 0 = 部屋を作る, 1 = 部屋に入る.
 struct OnlineLobbyView: View {
     @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
-    @State private var mode = 0
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var mode = 2
     @State private var decks: [Deck] = []
     @State private var deckId: Int?
     @State private var code = ""
@@ -170,20 +172,23 @@ struct OnlineLobbyView: View {
                 if let waiting {
                     WaitingRoomView(game: waiting) { Task { await closeRoom() } }
                 } else {
-                    ArcanaSegmented(options: [(0, "部屋を作る"), (1, "部屋に入る")], selection: $mode)
+                    ArcanaSegmented(options: [(2, "ランダム"), (0, "部屋を作る"), (1, "部屋に入る")], selection: $mode)
                     if mode == 1 { codeInput }
                     SectionLabel("使用するデッキ")
                     DeckPicker(decks: decks, selection: $deckId, rules: app.rules)
                     if mode == 0 {
                         Text("作成するとルームコードが表示されます。相手にコードを伝えてください。")
                             .font(ArcanaFont.sans(13)).foregroundStyle(Theme.muted)
+                    } else if mode == 2 {
+                        Text("WebとiOSのプレイヤーから対戦相手を自動で探します。")
+                            .font(ArcanaFont.sans(13)).foregroundStyle(Theme.muted)
                     }
                     if let error { ErrorBanner(message: error) }
-                    Color.clear.frame(height: mode == 0 ? 40 : 10)
+                    Color.clear.frame(height: mode == 1 ? 10 : 40)
                     Button {
                         Task { await submit() }
                     } label: {
-                        if busy { ProgressView().tint(Theme.onGold) } else { Text(mode == 0 ? "部屋を作る" : "部屋に入る") }
+                        if busy { ProgressView().tint(Theme.onGold) } else { Text(submitLabel) }
                     }
                     .buttonStyle(.arcanaPrimary)
                     .disabled(deckId == nil || busy || (mode == 1 && code.count != 4))
@@ -200,6 +205,19 @@ struct OnlineLobbyView: View {
             deckId = deckId ?? decks.first(where: \.validForBattle)?.id
         }
         .task(id: waiting?.id) { await pollWaiting() }
+        .onChange(of: scenePhase) { _, phase in
+            // O servidor deixa de oferecer a sala se o poll parar por 20 s (app em segundo plano).
+            // Ao voltar, pedimos a partida aleatória de novo: o servidor devolve a mesma sala.
+            if phase == .active, waiting?.isMatchmaking == true { Task { await resumeMatchmaking() } }
+        }
+    }
+
+    private var submitLabel: String {
+        switch mode {
+        case 0: "部屋を作る"
+        case 1: "部屋に入る"
+        default: "対戦相手を探す"
+        }
     }
 
     private var codeInput: some View {
@@ -242,7 +260,10 @@ struct OnlineLobbyView: View {
         defer { busy = false }
         error = nil
         do {
-            if mode == 0 {
+            if mode == 2 {
+                let game = try await app.api.randomMatch(deckId: deckId)
+                if game.isInProgress { enterBattle(game.id) } else { waiting = game }
+            } else if mode == 0 {
                 waiting = try await app.api.createRoom(deckId: deckId)
             } else {
                 let game = try await app.api.joinRoom(code: code, deckId: deckId)
@@ -261,12 +282,22 @@ struct OnlineLobbyView: View {
             try? await Task.sleep(for: .seconds(2))
             guard let poll = try? await app.api.poll(id: room.id) else { continue }
             if poll.status == "in_progress" {
-                waiting = nil
-                app.activeGameId = room.id
-                dismiss()
+                enterBattle(room.id)
                 return
             }
         }
+    }
+
+    private func enterBattle(_ id: Int) {
+        waiting = nil
+        app.activeGameId = id
+        dismiss()
+    }
+
+    private func resumeMatchmaking() async {
+        guard let deckId, let room = waiting, room.isMatchmaking else { return }
+        guard let game = try? await app.api.randomMatch(deckId: deckId) else { return }
+        if game.isInProgress { enterBattle(game.id) } else if game.id != room.id { waiting = game }
     }
 
     private func closeRoom() async {
@@ -289,6 +320,43 @@ struct WaitingRoomView: View {
 
     var body: some View {
         VStack(spacing: 18) {
+            if game.isMatchmaking { searching } else { roomPanel }
+        }
+    }
+
+    /// Partida aleatória: não há código, só a busca.
+    private var searching: some View {
+        VStack(spacing: 18) {
+            VStack(spacing: 18) {
+                spinner.frame(width: 96, height: 96)
+                Text("対戦相手を探しています…").font(ArcanaFont.serif(18)).tracking(1).foregroundStyle(Theme.text)
+                Text("見つかると自動で対戦が始まります").font(ArcanaFont.sans(13)).foregroundStyle(Theme.muted)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 40)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.borderSoft, lineWidth: 1))
+            .overlay(CornerMarks(length: 12, inset: 5).stroke(Theme.gold.opacity(0.6), lineWidth: 1.2))
+            Color.clear.frame(height: 12)
+            Button("探すのをやめる", action: onClose).buttonStyle(.arcanaSecondary)
+        }
+    }
+
+    private var spinner: some View {
+        ZStack {
+            Circle().stroke(Theme.surface2, lineWidth: 5)
+            Circle()
+                .trim(from: 0, to: 0.25)
+                .stroke(Theme.gold, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .rotationEffect(.degrees(spin ? 360 : 0))
+                .animation(.linear(duration: 1.2).repeatForever(autoreverses: false), value: spin)
+        }
+        .onAppear { spin = true }
+        .accessibilityHidden(true)
+    }
+
+    private var roomPanel: some View {
+        VStack(spacing: 18) {
             VStack(spacing: 16) {
                 SectionLabel("ルームコード")
                 HStack(spacing: 10) {
@@ -310,17 +378,7 @@ struct WaitingRoomView: View {
             .overlay(CornerMarks(length: 12, inset: 5).stroke(Theme.gold.opacity(0.6), lineWidth: 1.2))
 
             VStack(spacing: 16) {
-                ZStack {
-                    Circle().stroke(Theme.surface2, lineWidth: 5)
-                    Circle()
-                        .trim(from: 0, to: 0.25)
-                        .stroke(Theme.gold, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                        .rotationEffect(.degrees(spin ? 360 : 0))
-                        .animation(.linear(duration: 1.2).repeatForever(autoreverses: false), value: spin)
-                }
-                .frame(width: 72, height: 72)
-                .onAppear { spin = true }
-                .accessibilityHidden(true)
+                spinner.frame(width: 72, height: 72)
                 Text("対戦相手を待っています…").font(ArcanaFont.sans(15)).foregroundStyle(Theme.text)
             }
             .padding(.vertical, 20)

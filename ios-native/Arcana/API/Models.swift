@@ -235,6 +235,7 @@ struct GameState: Codable, Sendable, Equatable, Identifiable {
     let status: String
     let version: String
     var roomCode: String?
+    var matchmaking: Bool?
     var turnCount: Int?
     var isMyTurn: Bool?
     var canAttackThisTurn: Bool?
@@ -250,6 +251,7 @@ struct GameState: Codable, Sendable, Equatable, Identifiable {
     var isInProgress: Bool { status == "in_progress" }
     var isFinished: Bool { status == "finished" }
     var myTurn: Bool { isMyTurn ?? false }
+    var isMatchmaking: Bool { matchmaking ?? false }
 }
 
 /// Resposta de erro: { "error": { "code", "message", "details" } }

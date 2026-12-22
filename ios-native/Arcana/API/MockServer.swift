@@ -378,6 +378,27 @@ final class MockServer: ArcanaAPI {
         return game.serialize()
     }
 
+    func randomMatch(deckId: Int) async throws -> GameState {
+        await latency()
+        let uid = try currentUserId()
+        let deck = try ownedDeck(deckId)
+        guard serialize(deck, withCards: false).validForBattle else { throw fail(422, "deck_invalid", Self.deckRuleMessage) }
+        // Igual ao servidor: se já estou procurando, volta a mesma sala (com o deck desta chamada).
+        if let mine = games.values.first(where: { $0.hostId == uid && $0.status == "waiting" && $0.matchmaking }) {
+            mine.hostDeck = deck.cardIds
+            return mine.serialize()
+        }
+        let game = MockGame(id: newId(), hostId: uid, mode: "online", difficulty: nil, cards: cardsById,
+                            hostName: users.first { $0.user.id == uid }?.user.displayName ?? "プレイヤー")
+        game.status = "waiting"
+        game.matchmaking = true
+        game.hostDeck = deck.cardIds
+        game.guestDeck = cpuDecks["mid"]?.randomElement() ?? deck.cardIds
+        game.guestName = "ルナ"
+        games[game.id] = game
+        return game.serialize()
+    }
+
     func closeRoom(id: Int) async throws {
         await latency()
         let uid = try currentUserId()

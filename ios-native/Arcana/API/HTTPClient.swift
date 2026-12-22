@@ -218,6 +218,10 @@ final class HTTPClient: ArcanaAPI {
         try await game("POST", "games/rooms/join", json: ["room_code": AnyEncodable(code), "deck_id": AnyEncodable(deckId)])
     }
 
+    func randomMatch(deckId: Int) async throws -> GameState {
+        try await game("POST", "games/rooms/random", json: ["deck_id": deckId])
+    }
+
     func closeRoom(id: Int) async throws { try await send("DELETE", "games/\(id)") }
 
     func currentGame() async throws -> GameState? {

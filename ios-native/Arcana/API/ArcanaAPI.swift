@@ -37,6 +37,8 @@ protocol ArcanaAPI: AnyObject {
     func startCPUGame(deckId: Int, difficulty: String) async throws -> GameState
     func createRoom(deckId: Int) async throws -> GameState
     func joinRoom(code: String, deckId: Int) async throws -> GameState
+    /// Partida aleatória: devolve a partida já começada (achou alguém) ou uma sala em espera (matchmaking).
+    func randomMatch(deckId: Int) async throws -> GameState
     func closeRoom(id: Int) async throws
     func currentGame() async throws -> GameState?
     func recentGames() async throws -> [GameSummary]
