@@ -1,0 +1,32 @@
+/* W07 対戦相手を待機中 */
+.wait-page { display: flex; justify-content: center; padding-top: 96px; }
+.wait-wrap { width: 100%; max-width: 720px; padding: 56px 48px; text-align: center; }
+.wait-title { font: 600 20px var(--font-serif); letter-spacing: .06em; color: var(--text-muted); }
+.room-code-display { margin-top: 28px; }
+.room-code { display: flex; justify-content: center; gap: 16px; margin-top: 16px; }
+.room-code__char {
+  width: 96px; height: 116px; display: grid; place-items: center;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md);
+  font: 500 52px var(--font-num); color: var(--gold-light);
+}
+.wait-hint { margin-top: 20px; color: var(--text-muted); font-size: 14px; letter-spacing: .06em; }
+.wait-spinner {
+  width: 64px; height: 64px; margin: 32px auto 20px; border-radius: 50%;
+  border: 3px solid var(--surface-2); border-top-color: var(--gold); border-right-color: var(--gold);
+  animation: wait-spin 1.1s linear infinite;
+}
+@keyframes wait-spin { to { transform: rotate(360deg); } }
+.waiting { font-size: 17px; letter-spacing: .06em; }
+.wait-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 32px; }
+.wait-actions .ds-btn { width: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wait-spinner { animation-duration: 3s; }
+}
+@media (max-width: 640px) {
+  .wait-page { padding-top: 32px; }
+  .wait-wrap { padding: 32px 20px; }
+  .room-code { gap: 10px; }
+  .room-code__char { width: 60px; height: 76px; font-size: 34px; }
+  .wait-actions { grid-template-columns: 1fr; }
+}
