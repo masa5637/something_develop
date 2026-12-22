@@ -314,6 +314,5 @@ Devise.setup do |config|
   # changed. Defaults to true, so a user is signed in automatically after changing a password.
   # config.sign_in_after_change_password = true
 
-  # GET para o link do site; DELETE para o app iOS (Hotwire Native), que sai por formulário
-  config.sign_out_via = [:get, :delete]
+  config.sign_out_via = :get
 end
