@@ -20,8 +20,19 @@ class Api::V1::BattleTest < ActionDispatch::IntegrationTest
     force_turn(game, turn)
   end
 
+  # 手札のモンスターを1枚返す。最初の手札はランダムで魔法だけのこともあるので、
+  # そのときは山札のモンスターと手札の1枚を入れ替える（枚数は変えない）
   def monster_in_hand(game, side)
-    game.state["#{side}_hand"].map { |id| Card.find(id) }.find(&:monster?)
+    hand = game.state["#{side}_hand"]
+    found = hand.map { |id| Card.find(id) }.find(&:monster?)
+    return found if found
+
+    deck = game.state["#{side}_deck"]
+    monster_id = deck.find { |id| Card.find(id).monster? }
+    deck[deck.index(monster_id)] = hand[0]
+    hand[0] = monster_id
+    game.save!
+    Card.find(monster_id)
   end
 
   test "play_card でコストが減り場に出る" do
