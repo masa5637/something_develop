@@ -2,7 +2,7 @@ class GamesController < ApplicationController
   before_action :authenticate_user!
   before_action :set_game, except: [:create, :create_room, :join_room]
 
-  DECK_RULE_MESSAGE = "このデッキは対戦ルールを満たしていません（モンスター5枚以上・魔法5枚以上・300族2枚まで・20枚以内）".freeze
+  DECK_RULE_MESSAGE = "このデッキは対戦ルールを満たしていません（モンスター5枚以上・魔法5枚以上・300族2枚まで・#{Deck::MAX_CARDS}枚以内）".freeze
 
   # ---- 対戦の開始 ----
 
