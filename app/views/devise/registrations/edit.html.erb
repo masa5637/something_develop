@@ -1,42 +1,68 @@
-<h2>Edit <%= resource_name.to_s.humanize %></h2>
-
-<%= form_for(resource, as: resource_name, url: registration_path(resource_name), html: { method: :put }) do |f| %>
-  <%= render "devise/shared/error_messages", resource: resource %>
-
-  <div class="field">
-    <p><%= f.label :email %></p>
-    <p><%= f.email_field :email, autofocus: true, autocomplete: "email" %></p>
+<div class="page page--narrow settings">
+  <div class="page-head">
+    <h1 class="page-title">設定</h1>
   </div>
 
-  <% if devise_mapping.confirmable? && resource.pending_reconfirmation? %>
-    <div>Currently waiting confirmation for: <%= resource.unconfirmed_email %></div>
-  <% end %>
+  <%= render "layouts/flash" %>
 
-  <div class="field">
-    <p><%= f.label :password %> <i>(leave blank if you don't want to change it)</i></p>
-    <p><%= f.password_field :password, autocomplete: "new-password" %></p>
-    <% if @minimum_password_length %>
-      <p><em><%= @minimum_password_length %> characters minimum</em></p>
+  <%# ---- プロフィール ---- %>
+  <section class="ds-panel settings-profile">
+    <span class="app-avatar settings-profile__avatar"><%= (resource.username.presence || resource.email).first %></span>
+    <div class="settings-profile__text">
+      <div class="settings-profile__name"><%= resource.username.presence || "プレイヤー" %></div>
+      <div class="settings-profile__email"><%= resource.email %></div>
+    </div>
+  </section>
+
+  <%# ---- メールアドレス・パスワードの変更 ---- %>
+  <section class="ds-panel settings-form">
+    <h2 class="ds-heading">アカウント情報の変更</h2>
+
+    <%= form_for(resource, as: resource_name, url: registration_path(resource_name), html: { method: :put }) do |f| %>
+      <%= render "devise/shared/error_messages", resource: resource %>
+
+      <div class="field form-field">
+        <%= f.label :email, "メールアドレス" %>
+        <%= f.email_field :email, autofocus: true, autocomplete: "email", class: "ds-input" %>
+      </div>
+
+      <% if devise_mapping.confirmable? && resource.pending_reconfirmation? %>
+        <div class="form-hint">確認待ちのメールアドレス: <%= resource.unconfirmed_email %></div>
+      <% end %>
+
+      <div class="settings-form__row">
+        <div class="field form-field">
+          <%= f.label :password, "新しいパスワード" %>
+          <%= f.password_field :password, autocomplete: "new-password", class: "ds-input" %>
+          <span class="form-hint">変更しない場合は空欄のまま<% if @minimum_password_length %>（<%= @minimum_password_length %>文字以上）<% end %></span>
+        </div>
+
+        <div class="field form-field">
+          <%= f.label :password_confirmation, "新しいパスワード（確認）" %>
+          <%= f.password_field :password_confirmation, autocomplete: "new-password", class: "ds-input" %>
+        </div>
+      </div>
+
+      <div class="field form-field">
+        <%= f.label :current_password, "現在のパスワード" %>
+        <%= f.password_field :current_password, autocomplete: "current-password", class: "ds-input" %>
+        <span class="form-hint">変更を保存するには現在のパスワードが必要です</span>
+      </div>
+
+      <div class="actions">
+        <%= f.submit "保存する", class: "ds-btn ds-btn--primary" %>
+      </div>
     <% end %>
+  </section>
+
+  <%# ---- ログアウト・アカウント削除 ---- %>
+  <div class="settings-actions">
+    <%= link_to "ログアウト", destroy_user_session_path, class: "ds-btn ds-btn--secondary", data: { turbo: false } %>
+    <%= button_to "アカウントを削除", registration_path(resource_name),
+          method: :delete,
+          class: "ds-btn ds-btn--danger",
+          form: { onsubmit: "return confirm('本当にアカウントを削除しますか？');" } %>
   </div>
 
-  <div class="field">
-    <p><%= f.label :password_confirmation %></p>
-    <p><%= f.password_field :password_confirmation, autocomplete: "new-password" %></p>
-  </div>
-
-  <div class="field">
-    <p><%= f.label :current_password %> <i>(we need your current password to confirm your changes)</i></p>
-    <p><%= f.password_field :current_password, autocomplete: "current-password" %></p>
-  </div>
-
-  <div class="actions">
-    <%= f.submit "Update" %>
-  </div>
-<% end %>
-
-<h3>Cancel my account</h3>
-
-<div>Unhappy? <%= button_to "Cancel my account", registration_path(resource_name), data: { confirm: "Are you sure?", turbo_confirm: "Are you sure?" }, method: :delete %></div>
-
-<%= link_to "Back", :back %>
+  <%= link_to "‹ 戻る", :back, class: "ds-btn ds-btn--link settings-back" %>
+</div>
