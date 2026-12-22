@@ -41,6 +41,7 @@ Rails.application.routes.draw do
     collection do
       post :create_room
       post :join_room
+      post :random_match
     end
     member do
       get  :poll
@@ -86,6 +87,7 @@ Rails.application.routes.draw do
       get  "games/current",    to: "games#current"
       post "games/rooms",      to: "games#create_room"
       post "games/rooms/join", to: "games#join_room"
+      post "games/rooms/random", to: "games#random_match"
 
       resources :games, only: [:index, :show, :create, :destroy] do
         member do

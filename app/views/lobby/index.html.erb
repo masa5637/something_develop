@@ -76,6 +76,24 @@
           <%= link_to "デッキを作成する", new_deck_path %>
         </div>
       <% else %>
+        <!-- ランダムマッチ -->
+        <div class="random-match ds-panel" id="random-match">
+          <div class="random-match__head">
+            <div class="room-rune">遇</div>
+            <div>
+              <h2 class="room-title">ランダムマッチ</h2>
+              <p class="room-desc">知らない人と対戦します。相手が見つかるまで待機画面でお待ちください。</p>
+            </div>
+          </div>
+          <%= form_with url: random_match_games_path, method: :post, local: true do |f| %>
+            <div class="form-label">使用するデッキ</div>
+            <%= render "lobby/deck_radios", f: f, decks: decks, selected: default_deck, prefix: "random" %>
+            <%= f.submit "対戦相手を探す", class: "ds-btn ds-btn--primary ds-btn--block", id: "random-match-btn" %>
+          <% end %>
+        </div>
+
+        <h2 class="section-head room-section-head">友だちと対戦（ルームコード）</h2>
+
         <div class="room-tabs ds-segmented">
           <button type="button" class="room-tab active" id="tab-create" onclick="switchRoomTab('create')">部屋を作る</button>
           <button type="button" class="room-tab" id="tab-join" onclick="switchRoomTab('join')">部屋に入る</button>

@@ -41,7 +41,9 @@
           <div>
             <div class="home-resume__title">対戦中のゲームがあります</div>
             <div class="home-resume__meta">
-              <% if g.waiting? %>
+              <% if g.matchmaking? %>
+                ランダムマッチ・対戦相手を探しています
+              <% elsif g.waiting? %>
                 オンライン対戦・相手を待っています（<%= g.room_code %>）
               <% else %>
                 <%= g.cpu_mode? ? "CPU対戦（#{Game::DIFFICULTIES[g.difficulty]}）" : "オンライン対戦" %>・ターン <%= g.state["turn_count"] %>

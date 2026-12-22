@@ -3,7 +3,7 @@ module Api
     # ロビー（対戦の開始・部屋）と対戦中の操作。
     # 対戦ルールは書き直さず、すべて Game モデルの既存メソッドを呼ぶ。
     class GamesController < BaseController
-      LOBBY_ACTIONS = [:index, :current, :create, :create_room, :join_room].freeze
+      LOBBY_ACTIONS = [:index, :current, :create, :create_room, :join_room, :random_match].freeze
       before_action :set_game, except: LOBBY_ACTIONS
 
       RECENT_LIMIT = 20
@@ -64,24 +64,39 @@ module Api
         render json: { game: game_json(result.game, result.game.side_for(current_user)) }
       end
 
+      # POST /api/v1/games/rooms/random （知らない人とランダムで対戦。Web と同じ Game.random_match!）
+      # 相手が見つかれば 200（対戦中）、見つからなければ 201（待機中の部屋を作った）
+      def random_match
+        deck = current_user.decks.find_by(id: params[:deck_id])
+        result = Game.random_match!(user: current_user, deck: deck)
+        join_error!(result.error) if result.error
+
+        game = result.game
+        render json: { game: game_json(game, game.side_for(current_user)) },
+               status: result.matched ? :ok : :created
+      end
+
       # DELETE /api/v1/games/:id （待機中の部屋を閉じる）
+      # 閉じるのと同時に相手が参加した場合に、始まった対戦を消さないよう、行をロックして確認し直す
       def destroy
-        unless @game.waiting? && @side == "player"
+        closed = @game.with_lock { @game.waiting? && @side == "player" && @game.destroy }
+        unless closed
           raise Error.new(:conflict, "cannot_close", "この部屋は閉じられません（待機中の部屋のホストだけが閉じられます）")
         end
 
-        @game.destroy
         head :no_content
       end
 
       # ---- 対戦 ----
 
       def show
+        @game.mark_host_seen! if @game.waiting? && @side == "player"
         render_game
       end
 
       # 軽い確認用。version が変わった時だけ show を呼ぶ。
       def poll
+        @game.mark_host_seen! if @game.waiting? && @side == "player"
         render json: {
           version: @game.updated_at.utc.iso8601(6),
           status: @game.status,

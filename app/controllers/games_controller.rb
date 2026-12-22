@@ -1,6 +1,6 @@
 class GamesController < ApplicationController
   before_action :authenticate_user!
-  before_action :set_game, except: [:create, :create_room, :join_room]
+  before_action :set_game, except: [:create, :create_room, :join_room, :random_match]
 
   DECK_RULE_MESSAGE = "このデッキは対戦ルールを満たしていません（モンスター5枚以上・魔法5枚以上・300族2枚まで・#{Deck::MAX_CARDS}枚以内）".freeze
 
@@ -29,6 +29,18 @@ class GamesController < ApplicationController
     own_room: "自分で作った部屋には参加できません"
   }.freeze
 
+  # 知らない人とランダムで対戦する（相手がいれば参加、いなければ待機中の部屋を作って待つ）
+  def random_match
+    deck = current_user.decks.find_by(id: params[:deck_id])
+    result = Game.random_match!(user: current_user, deck: deck)
+
+    if result.error
+      redirect_to lobby_index_path, alert: JOIN_ROOM_MESSAGES.fetch(result.error)
+    else
+      redirect_to game_path(result.game)
+    end
+  end
+
   def join_room
     deck = current_user.decks.find_by(id: params[:deck_id])
     result = Game.join_by_code(code: params[:room_code], guest: current_user, deck: deck)
@@ -43,19 +55,25 @@ class GamesController < ApplicationController
   # ---- 表示 ----
 
   def show
-    render :waiting if @game.waiting?
+    return unless @game.waiting?
+
+    @game.mark_host_seen! if @side == "player"
+    render :waiting
   end
 
   # 画面が2秒ごとに呼び出して、盤面が変わったかを確認する
   def poll
+    @game.mark_host_seen! if @game.waiting? && @side == "player"
     render json: { version: @game.updated_at.utc.iso8601(6), status: @game.status, turn: @game.turn }
   end
 
   # 相手が来る前の部屋を閉じる
   def destroy
-    if @game.waiting? && @game.user_id == current_user.id
-      @game.destroy
-      redirect_to lobby_index_path, notice: "部屋を閉じました"
+    # 閉じるのと同時に相手が参加した場合に、始まった対戦を消さないよう、行をロックして確認し直す
+    closed = @game.with_lock { @game.waiting? && @game.user_id == current_user.id && @game.destroy }
+
+    if closed
+      redirect_to lobby_index_path, notice: closed.state["matchmaking"] ? "ランダムマッチをやめました" : "部屋を閉じました"
     else
       redirect_to game_path(@game)
     end

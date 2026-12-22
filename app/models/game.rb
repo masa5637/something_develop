@@ -116,6 +116,74 @@ class Game < ApplicationRecord
     end
   end
 
+  # =====================================================
+  # ランダムマッチ（知らない人と対戦）
+  # =====================================================
+  #
+  # ルームコードのない待機中の部屋（state["matchmaking"] = true）を使う。テーブルは増やさない。
+  #  - ほかの人の待機中のランダムマッチがあれば、いちばん古いものに参加する
+  #  - なければ自分の待機中の部屋を作り、相手が来るのを待つ（ホストの画面は今までどおり poll で切り替わる）
+  #  - 待っている人の画面（またはアプリ）が poll するたびに host_seen_at を更新する。
+  #    MATCHMAKING_ALIVE より前から poll していない部屋（画面を閉じた人）とはマッチしない
+  #  - 2人が同時に押しても両方が部屋を作って待ち続けないよう、PostgreSQL の advisory lock で1人ずつ処理する
+
+  MATCHMAKING_ALIVE = 20.seconds
+  MATCHMAKING_LOCK_KEY = 4_242_001
+
+  # 戻り値の error は nil（成功）か :deck_required / :deck_invalid（エラー文言は部屋の参加と同じ）
+  MatchResult = Struct.new(:game, :matched, :error, keyword_init: true)
+
+  scope :waiting_matchmaking, -> { where(mode: "online", status: "waiting").where("state->>'matchmaking' = 'true'") }
+
+  def self.random_match!(user:, deck:)
+    return MatchResult.new(error: :deck_required) if deck.nil?
+    return MatchResult.new(error: :deck_invalid) unless deck.valid_for_battle?
+
+    transaction do
+      connection.execute("SELECT pg_advisory_xact_lock(#{MATCHMAKING_LOCK_KEY})")
+      find_or_start_match(user, deck)
+    end
+  end
+
+  def self.find_or_start_match(user, deck)
+    now = Time.current.utc.iso8601
+
+    # すでに自分が待っているなら、新しく作らずにその部屋に戻る（デッキは今回選んだものにする）
+    own = waiting_matchmaking.where(user_id: user.id).order(:created_at).first
+    if own
+      own.update!(state: own.state.merge("host_deck_id" => deck.id, "host_seen_at" => now))
+      return MatchResult.new(game: own, matched: false)
+    end
+
+    opponent = waiting_matchmaking.where.not(user_id: user.id)
+                                  .where("(state->>'host_seen_at')::timestamptz > ?", MATCHMAKING_ALIVE.ago)
+                                  .order(:created_at)
+                                  .lock
+                                  .first
+    if opponent
+      opponent.join!(guest: user, deck: deck)
+      return MatchResult.new(game: opponent, matched: true)
+    end
+
+    game = create!(
+      user: user, mode: "online", status: "waiting", room_code: nil,
+      state: { "host_deck_id" => deck.id, "log" => [], "matchmaking" => true, "host_seen_at" => now }
+    )
+    MatchResult.new(game: game, matched: false)
+  end
+  private_class_method :find_or_start_match
+
+  def matchmaking?
+    waiting? && state["matchmaking"] == true
+  end
+
+  # 待っている人が画面を開いている印。updated_at は変えない（poll の version が変わって画面が再読み込みされないように）
+  def mark_host_seen!
+    return unless matchmaking?
+
+    update_columns(state: state.merge("host_seen_at" => Time.current.utc.iso8601))
+  end
+
   # ゲストが参加して対戦開始
   def join!(guest:, deck:)
     host_deck = Deck.find(state["host_deck_id"])

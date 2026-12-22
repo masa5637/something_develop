@@ -204,10 +204,12 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
 | POST | `/api/v1/games` | `deck_id`, `difficulty`（`easy` / `mid` / `hard`） | 201 `{ "game": 対戦状態 }`（CPU 戦） | 404, 422 `invalid_difficulty`, 503 `cpu_deck_missing` |
 | POST | `/api/v1/games/rooms` | `deck_id` | 201 `{ "game": 対戦状態（待機中） }` | 422 `deck_required` / `deck_invalid` |
 | POST | `/api/v1/games/rooms/join` | `room_code`, `deck_id` | 200 `{ "game": 対戦状態 }` | 404 `room_not_found`, 422 `own_room` / `deck_required` / `deck_invalid` |
+| POST | `/api/v1/games/rooms/random` | `deck_id` | 相手が見つかれば 200 `{ "game": 対戦状態（対戦中） }`、いなければ 201 `{ "game": 対戦状態（待機中） }` | 422 `deck_required` / `deck_invalid` |
 | DELETE | `/api/v1/games/:id` | なし | 204（待機中の部屋を閉じる） | 404, 409 `cannot_close` |
 
 - **CPU 戦はデッキの対戦ルールをチェックしません**（今の Web と同じ動作）。オンライン戦はルールを満たすデッキが必要です。
 - `room_code` は前後の空白を除いて大文字にしてから探すので、小文字で送っても大丈夫です。
+- ランダムマッチ（`rooms/random`）は Web の「ランダムマッチ」と同じ順番待ちです。Web と iOS の人同士でもマッチします。詳しくは「5. 対戦の流れ」の「ランダムマッチ」を見てください。
 - `games/current` はホーム画面の「対戦中のゲームがあります・再開する」用です（進行中か待機中の最新 1 件）。
 
 最近の対戦（`GET /api/v1/games`）の要素:
@@ -269,6 +271,7 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
   "status": "in_progress",
   "version": "2026-12-21T10:00:00.123456Z",
   "room_code": null,
+  "matchmaking": false,
   "turn_count": 4,
   "is_my_turn": true,
   "can_attack_this_turn": true,
@@ -305,7 +308,8 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
 | 項目 | 説明 |
 |---|---|
 | `version` | 盤面が変わるたびに変わる値（Web の poll と同じ）。`poll` と比べて、変わった時だけ取り直す |
-| `room_code` | 待機中の部屋のホストにだけ入る。それ以外は `null` |
+| `room_code` | 待機中の部屋のホストにだけ入る。それ以外は `null`（ランダムマッチの部屋にはコードがないので、いつも `null`） |
+| `matchmaking` | ランダムマッチで相手を探している間（待機中）だけ `true`。対戦が始まると `false` |
 | `is_my_turn` | 対戦中かつ自分の手番 |
 | `can_attack_this_turn` | `turn_count != 1`（先攻の 1 ターン目は攻撃できない） |
 | `cpu_turn` | CPU 戦で CPU の手番の時 `true`。この間 iOS は `cpu_step` を呼ぶ |
@@ -354,6 +358,17 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
 5. 自分の手番の操作は CPU 戦と同じ。相手の手番中は `poll` だけ。
 6. 待っている間に部屋をやめる時は `DELETE /api/v1/games/:id`。
 7. アプリを閉じても、次に開いた時 `GET /api/v1/games/current` で対戦に戻れる。
+
+### ランダムマッチ（知らない人と対戦）
+
+1. `POST /api/v1/games/rooms/random`（`deck_id`）。
+   - **200**: 待っている人が見つかり、そのまま対戦が始まった（`status: "in_progress"`）。対戦画面へ。
+   - **201**: 待っている人がいなかったので、自分が待つ部屋を作った（`status: "waiting"`, `matchmaking: true`）。「対戦相手を探しています」の画面へ。
+2. 待っている間は **2 秒ごとに `GET poll`**。相手が来ると `status` が `in_progress` に変わる。
+   - **poll を止めると、20 秒後から相手とマッチしなくなります**（画面を閉じた人と対戦にならないように）。アプリがバックグラウンドから戻ったら、もう一度 `rooms/random` を呼ぶか、`poll` を再開してください。
+3. やめる時は `DELETE /api/v1/games/:id`（部屋を閉じるのと同じ）。
+4. すでに自分が待っている時に `rooms/random` を呼ぶと、新しい部屋は作らずに同じ部屋を返します（デッキは今回の `deck_id` に変わります）。
+5. 2 人が同時に呼んでも、片方が部屋を作り、もう片方がそこに参加します（両方が待ち続けることはありません）。
 
 ---
 
