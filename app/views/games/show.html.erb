@@ -10,57 +10,101 @@
 <% my_hp = @game.hp_of(me) %>
 <% foe_hp = @game.hp_of(foe) %>
 
-<div class="pg">
-  <div class="topbar">
-    <a href="/" class="topbar-logo">ARCANA</a>
-    <div class="turn-badge <%= 'my-turn' if my_turn %>">
-      <%= my_turn ? 'あなたのターン' : '相手のターン' %>
+<% my_ev = (ev && ev["side"] == me) ? ev : nil %>
+<% turn_count = @game.state["turn_count"] %>
+<% content_for :no_header, true %>
+
+<div class="pg battle">
+  <div class="topbar battle-bar">
+    <a href="/" class="topbar-logo app-logo">ARCANA</a>
+    <div class="battle-bar__turn">
+      <div class="turn-badge <%= 'my-turn' if my_turn %> <%= 'is-over' if @game.finished? %>">
+        <%= my_turn ? 'あなたのターン' : '相手のターン' %>
+      </div>
+      <% if turn_count %><span class="battle-bar__count">ターン <%= turn_count %></span><% end %>
     </div>
     <div class="topbar-actions">
       <% if @game.online? && @game.in_progress? %>
         <%= button_to "降参", surrender_game_path(@game),
               method: :post,
               data: { turbo: false },
-              class: "surrender-btn",
+              class: "surrender-btn ds-btn ds-btn--danger ds-btn--sm",
               form: { style: "display:inline;", onsubmit: "return confirm('降参しますか？');" } %>
       <% end %>
       <%= button_to "ターン終了", end_turn_game_path(@game),
             method: :post,
             data: { turbo: false },
             disabled: !my_turn || pending_spell || pending_attacker,
-            class: "end-btn",
+            class: "end-btn ds-btn ds-btn--primary ds-btn--sm",
             form: { style: "display:inline;" } %>
     </div>
   </div>
 
-  <div class="field">
+  <div class="battle-layout">
 
-    <%# ---- 相手 ---- %>
-    <div class="player-strip">
-      <div class="avatar"><%= @game.avatar_label(foe) %></div>
-      <div class="player-meta">
-        <div class="pname"><%= @game.cpu_mode? ? "相手プレイヤー" : @game.display_name(foe) %></div>
-        <div class="hp-row">
-          <div class="hp-bar-bg">
-            <div class="hp-bar-fill <%= foe_hp <= 600 ? 'low' : foe_hp <= 1200 ? 'mid' : 'high' %>"
-                 style="width: <%= [[(foe_hp.to_f / 2000 * 100), 0].max, 100].min %>%"></div>
+    <%# ======== 左：プレイヤー情報とログ ======== %>
+    <aside class="battle-side">
+      <%# ---- 相手 ---- %>
+      <div class="player-strip ds-panel is-foe <%= 'fx-direct' if my_ev && my_ev['type'] == 'direct' %>">
+        <div class="player-strip__head">
+          <div class="avatar"><%= @game.cpu_mode? ? "敵" : @game.avatar_label(foe).first %></div>
+          <div class="player-meta">
+            <div class="pname"><%= @game.cpu_mode? ? "相手プレイヤー" : @game.display_name(foe) %></div>
+            <div class="hp-num <%= hp_level(foe_hp, 2000) %>"><%= [foe_hp, 0].max %> / 2000</div>
           </div>
-          <div class="hp-num"><%= [foe_hp, 0].max %> / 2000</div>
         </div>
-        <%= render "games/cost", cost: @game.cost_of(foe), deck: @game.deck_count(foe), hand: @game.hand_count(foe) %>
+        <div class="hp-row">
+          <div class="hp-bar-bg ds-hp <%= hp_level(foe_hp, 2000) %>">
+            <i class="hp-bar-fill" style="width: <%= hp_percent(foe_hp, 2000) %>%"></i>
+          </div>
+        </div>
+        <%= render "games/cost", cost: @game.cost_of(foe) %>
+        <%= render "games/deck_counts", game: @game, side: foe %>
       </div>
-    </div>
 
-    <%# ---- 相手フィールド（180度回転） ---- %>
-    <div class="field-col enemy-col">
-      <div class="zone-block monster-block">
-        <div class="zone-label">相手 モンスターゾーン</div>
+      <%# ---- ログ ---- %>
+      <div class="ds-panel battle-log">
+        <h2 class="ds-heading">バトルログ</h2>
+        <% recent_logs = @game.log_lines(me, 6) %>
+        <div class="log-strip log-multi">
+          <% recent_logs.each_with_index do |line, i| %>
+            <div class="log-line <%= 'latest' if i == recent_logs.size - 1 %>"><%= line %></div>
+          <% end %>
+        </div>
+      </div>
+
+      <%# ---- 自分 ---- %>
+      <div class="player-strip ds-panel is-me <%= 'hp-hit fx-direct' if fev && fev['type'] == 'direct' %>">
+        <div class="player-strip__head">
+          <div class="avatar"><%= @game.avatar_label(me).first %></div>
+          <div class="player-meta">
+            <div class="pname"><%= @game.cpu_mode? ? "あなた" : "#{@game.display_name(me)}（あなた）" %></div>
+            <div class="hp-num <%= hp_level(my_hp, 2000) %>"><%= [my_hp, 0].max %> / 2000</div>
+          </div>
+        </div>
+        <div class="hp-row">
+          <div class="hp-bar-bg ds-hp <%= hp_level(my_hp, 2000) %>">
+            <i class="hp-bar-fill" style="width: <%= hp_percent(my_hp, 2000) %>%"></i>
+          </div>
+        </div>
+        <%= render "games/cost", cost: @game.cost_of(me) %>
+        <%= render "games/deck_counts", game: @game, side: me %>
+      </div>
+    </aside>
+
+    <%# ======== 中央：フィールドと手札 ======== %>
+    <main class="field battle-main">
+
+      <%# ---- 相手フィールド ---- %>
+      <div class="field-col enemy-col zone-block monster-block">
+        <div class="zone-label">相手のフィールド</div>
         <div class="zone-cards">
           <% foe_monsters.each do |m| %>
             <% spell_targetable = pending_spell && pending_spell.effect_target == "enemy_monster" %>
             <% attack_targetable = pending_attacker %>
             <% acting = fev && %w[attack direct].include?(fev["type"]) && fev["index"] == m[:index] %>
             <% summoned = fev && fev["type"] == "summon" && fev["index"] == m[:index] %>
+            <% my_hit = my_ev && my_ev["type"] == "attack" && my_ev["target"] == m[:index] %>
 
             <% if spell_targetable %>
               <%= button_to confirm_spell_target_game_path(@game, target_index: m[:index]),
@@ -74,56 +118,49 @@
               <% end %>
             <% else %>
               <%= render "games/field_card", m: m,
-                    extra: "#{'acting' if acting} #{'summoned' if summoned}", detail: true %>
+                    extra: "#{'acting' if acting} #{'summoned' if summoned} #{'hit' if my_hit}", detail: true %>
             <% end %>
           <% end %>
 
           <% (5 - foe_monsters.size).times do %>
-            <div class="empty-slot">+</div>
+            <div class="empty-slot"></div>
           <% end %>
         </div>
       </div>
-    </div>
 
-    <div class="vs-bar">
-      <div class="vs-line"></div>
-      <div class="vs-txt">VS</div>
-      <div class="vs-line"></div>
-    </div>
-
-    <%# ---- ログ・案内 ---- %>
-    <% if pending_spell %>
-      <div class="log-strip">
-        <span class="sp"><%= pending_spell.name %></span>の対象を選んでください
-        <%= button_to "キャンセル", cancel_spell_game_path(@game),
-              method: :post, data: { turbo: false }, class: "card-edit-link",
-              form: { style: "display:inline-block; margin-left:8px;" } %>
-      </div>
-    <% elsif pending_attacker %>
-      <div class="log-strip">
-        攻撃対象のモンスターを選んでください
-        <%= button_to "キャンセル", cancel_attack_game_path(@game),
-              method: :post, data: { turbo: false }, class: "card-edit-link",
-              form: { style: "display:inline-block; margin-left:8px;" } %>
-      </div>
-    <% else %>
-      <% recent_logs = @game.log_lines(me, 3) %>
-      <div class="log-strip log-multi">
-        <% recent_logs.each_with_index do |line, i| %>
-          <div class="log-line <%= 'latest' if i == recent_logs.size - 1 %>"><%= line %></div>
+      <%# ---- VS・案内 ---- %>
+      <div class="vs-bar">
+        <% if pending_spell %>
+          <div class="log-strip battle-prompt">
+            <span class="sp"><%= pending_spell.name %></span>の対象を選んでください
+            <%= button_to "キャンセル", cancel_spell_game_path(@game),
+                  method: :post, data: { turbo: false }, class: "card-edit-link ds-btn ds-btn--secondary ds-btn--sm",
+                  form: { style: "display:inline-block; margin-left:8px;" } %>
+          </div>
+        <% elsif pending_attacker %>
+          <div class="log-strip battle-prompt">
+            攻撃対象のモンスターを選んでください
+            <%= button_to "キャンセル", cancel_attack_game_path(@game),
+                  method: :post, data: { turbo: false }, class: "card-edit-link ds-btn ds-btn--secondary ds-btn--sm",
+                  form: { style: "display:inline-block; margin-left:8px;" } %>
+          </div>
+        <% else %>
+          <div class="vs-line"></div>
+          <div class="vs-txt">VS</div>
+          <div class="vs-line"></div>
         <% end %>
       </div>
-    <% end %>
 
-    <%# ---- 自分フィールド ---- %>
-    <div class="field-col">
-      <div class="zone-block monster-block">
-        <div class="zone-label">モンスターゾーン</div>
+      <%# ---- 自分フィールド ---- %>
+      <div class="field-col my-col zone-block monster-block">
+        <div class="zone-label">あなたのフィールド</div>
         <div class="zone-cards">
           <% my_monsters.each do |m| %>
             <% self_targetable = pending_spell && pending_spell.effect_target == "self_monster" %>
             <% is_pending_attacker = pending_attacker && @game.state["pending_attacker_index"] == m[:index] %>
             <% hit = fev && fev["type"] == "attack" && fev["target"] == m[:index] %>
+            <% my_acting = my_ev && %w[attack direct].include?(my_ev["type"]) && my_ev["index"] == m[:index] %>
+            <% my_summoned = my_ev && my_ev["type"] == "summon" && my_ev["index"] == m[:index] %>
 
             <% if self_targetable %>
               <%= button_to confirm_spell_target_game_path(@game, target_index: m[:index]),
@@ -137,85 +174,62 @@
                     disabled: m[:attacked] || !my_turn || pending_spell,
                     class: "fcard-button" do %>
                 <%= render "games/field_card", m: m,
-                      extra: "#{'attacked' if m[:attacked]} #{'selected-attacker' if is_pending_attacker} #{'hit' if hit}" %>
+                      extra: "#{'attacked' if m[:attacked]} #{'selected-attacker' if is_pending_attacker} #{'hit' if hit} #{'acting' if my_acting} #{'summoned' if my_summoned}" %>
               <% end %>
             <% end %>
           <% end %>
 
           <% (5 - my_monsters.size).times do %>
-            <div class="empty-slot">+</div>
+            <div class="empty-slot"></div>
           <% end %>
         </div>
       </div>
-    </div>
 
-    <%# ---- 自分 ---- %>
-    <div class="player-strip <%= 'hp-hit' if fev && fev['type'] == 'direct' %>">
-      <div class="avatar"><%= @game.avatar_label(me) %></div>
-      <div class="player-meta">
-        <div class="pname"><%= @game.cpu_mode? ? "あなた" : "#{@game.display_name(me)}（あなた）" %></div>
-        <div class="hp-row">
-          <div class="hp-bar-bg">
-            <div class="hp-bar-fill <%= my_hp <= 600 ? 'low' : my_hp <= 1200 ? 'mid' : 'high' %>"
-                 style="width: <%= [[(my_hp.to_f / 2000 * 100), 0].max, 100].min %>%"></div>
-          </div>
-          <div class="hp-num"><%= [my_hp, 0].max %> / 2000</div>
+      <%# ---- 手札 ---- %>
+      <div class="hand-area">
+        <div class="hand-label">あなたの手札<span class="hand-label__cost">コスト <%= @game.cost_of(me) %></span></div>
+        <div class="hand-row">
+          <% hand = @game.hand_cards(me) %>
+          <% hand.each do |card| %>
+            <% path = card.monster? ? play_card_game_path(@game, card_id: card.id) : select_spell_game_path(@game, card_id: card.id) %>
+            <%= button_to path,
+                  method: :post,
+                  data: { turbo: false },
+                  disabled: !my_turn || pending_spell || pending_attacker || !@game.can_afford?(me, card),
+                  title: card.spell? ? card.effect_description : nil,
+                  class: "hcard-button" do %>
+              <div class="hcard <%= 'spell-card' if card.spell? %>">
+                <%= render "cards/face", card: card, size: "sm" %>
+              </div>
+            <% end %>
+          <% end %>
+
+          <% if hand.empty? %>
+            <div class="empty-deck-msg">手札がありません</div>
+          <% end %>
         </div>
-        <%= render "games/cost", cost: @game.cost_of(me), deck: @game.deck_count(me), hand: @game.hand_count(me) %>
       </div>
-    </div>
-
+    </main>
   </div>
 
-  <%# ---- 手札 ---- %>
-  <div class="hand-area">
-    <div class="hand-label">手札</div>
-    <div class="hand-row">
-      <% hand = @game.hand_cards(me) %>
-      <% hand.each do |card| %>
-        <% path = card.monster? ? play_card_game_path(@game, card_id: card.id) : select_spell_game_path(@game, card_id: card.id) %>
-        <%= button_to path,
-              method: :post,
-              data: { turbo: false },
-              disabled: !my_turn || pending_spell || pending_attacker || !@game.can_afford?(me, card),
-              class: "hcard-button" do %>
-          <div class="hcard <%= 'spell-card' if card.spell? %>">
-            <div class="cost-badge"><%= card.cost %></div>
-            <div class="hcard-img <%= card.monster? ? 'monster' : 'spell' %>">
-              <% if card.image.attached? %>
-                <%= image_tag card.image, class: "card-img-tag" %>
-              <% else %>
-                <span class="hcard-rune <%= 'sp' if card.spell? %>">⬡</span>
-              <% end %>
-            </div>
-            <div class="hcard-footer <%= card.monster? ? 'monster' : 'spell' %>">
-              <div class="hcard-name <%= card.monster? ? 'm' : 's' %>"><%= card.name %></div>
-              <% if card.monster? %>
-                <div class="hcard-stats">
-                  <span class="hstat a">A:<%= card.attack %></span>
-                  <span class="hstat d">D:<%= card.defense %></span>
-                </div>
-              <% else %>
-                <div class="hcard-type"><%= card.effect_description %></div>
-              <% end %>
-            </div>
-          </div>
-        <% end %>
-      <% end %>
-
-      <% if hand.empty? %>
-        <div class="empty-deck-msg">手札がありません</div>
-      <% end %>
-    </div>
-  </div>
-
-  <%# ---- 勝敗バナー ---- %>
+  <%# ---- 勝敗 ---- %>
   <% if @game.finished? %>
-    <div class="game-over-banner">
-      <div class="game-over-title">
-        <%= @game.winner == me ? "🎉 勝利！" : "敗北…" %>
+    <% won = @game.winner == me %>
+    <div class="game-over-banner <%= won ? 'is-win' : 'is-lose' %>" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
+      <div class="game-over-rays" aria-hidden="true"></div>
+      <div class="game-over-inner">
+        <div class="game-over-sub"><%= won ? "VICTORY" : "DEFEAT" %></div>
+        <div class="game-over-title" id="game-over-title"><%= won ? "勝利" : "敗北" %></div>
+        <dl class="game-over-stats">
+          <div><dt>対戦相手</dt><dd><%= @game.cpu_mode? ? "CPU（#{Game::DIFFICULTIES[@game.difficulty]}）" : @game.display_name(foe) %></dd></div>
+          <% if turn_count %><div><dt>ターン数</dt><dd><%= turn_count %></dd></div><% end %>
+          <div><dt>残りHP</dt><dd class="<%= won ? 'is-win' : 'is-lose' %>"><%= [my_hp, 0].max %> / 2000</dd></div>
+        </dl>
+        <div class="game-over-actions">
+          <%= link_to "ロビーに戻る", lobby_index_path, class: "btn-main game-over-btn ds-btn ds-btn--primary" %>
+          <%= link_to "ホームへ戻る", root_path, class: "ds-btn ds-btn--secondary" %>
+        </div>
       </div>
-      <%= link_to "ロビーに戻る", lobby_index_path, class: "btn-main game-over-btn" %>
     </div>
   <% end %>
 
@@ -224,6 +238,7 @@
     <div class="detail-backdrop" data-close></div>
     <div class="detail-panel" role="dialog" aria-modal="true">
       <button type="button" class="detail-close" data-close aria-label="閉じる">×</button>
+      <div class="ds-label detail-label-top">カード詳細</div>
       <div class="detail-img" id="detail-img"></div>
       <div class="detail-body">
         <div class="detail-name" id="detail-name"></div>
@@ -255,7 +270,7 @@
         } else {
           var rune = document.createElement("span");
           rune.className = "detail-rune";
-          rune.textContent = "⬡";
+          rune.textContent = d.rune || "";
           imgBox.appendChild(rune);
         }
 
@@ -285,6 +300,8 @@
 
       document.addEventListener("keydown", function (e) {
         if (e.key === "Escape") closeDetail();
+        var t = e.target.closest && e.target.closest("[data-detail]");
+        if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openDetail(t); }
       });
     })();
   </script>
@@ -312,9 +329,5 @@
   <% if @game.online? && !@game.finished? %>
     <%= render "games/poll", interval: 2000 %>
   <% end %>
-
-  <%= render "games/deck_counts", game: @game, side: @game.foe_of(@side) %>
-
-  <%= render "games/deck_counts", game: @game, side: @side %>
 
 </div>

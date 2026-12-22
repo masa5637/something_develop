@@ -13,9 +13,9 @@
 .home-stats__grid div { display: flex; flex-direction: column-reverse; gap: 4px; }
 .home-stats__grid dt { font-size: 13px; color: var(--text-muted); }
 .home-stats__grid dd { font: 800 34px/1 var(--font-num); }
-.is-gold { color: var(--gold-light); }
-.is-win  { color: var(--heal); }
-.is-lose { color: var(--attack); }
+.home-stats__grid .is-gold { color: var(--gold-light); }
+.home-stats__grid .is-win  { color: var(--heal); }
+.home-stats__grid .is-lose { color: var(--attack); }
 
 .home-resume {
   grid-column: 1;
