@@ -48,7 +48,7 @@
                 method: :delete,
                 class: "card-delete-btn",
                 data: { turbo: false },
-                form: { data: { turbo_confirm: "本当に削除しますか？" } } %>
+                form: { onsubmit: "return confirm('「#{j deck.name}」を削除しますか？');" } %>
         </div>
       </div>
     <% end %>
