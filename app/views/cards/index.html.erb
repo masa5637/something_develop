@@ -1,62 +1,100 @@
-<% content_for :title, "マイカード" %>
-<div class="pg">
-  <div class="topbar">
-    <a href="/" class="topbar-logo">ARCANA</a>
-    <%= link_to "← ロビーに戻る", lobby_index_path, class: "btn-home" %>
+<div class="pg page cards-page">
+  <div class="page-head">
+    <div>
+      <h1 class="page-title section-title">マイカード</h1>
+      <p class="page-sub"><%= @cards.size %>枚のカード</p>
+    </div>
+    <div class="page-head__actions">
+      <%= link_to "＋ カードを作成", new_card_path, class: "manage-add ds-btn ds-btn--primary" %>
+    </div>
   </div>
 
-  <div class="section">
-    <% if notice.present? %><div class="lobby-notice"><%= notice %></div><% end %>
-    <% if alert.present? %><div class="lobby-alert"><%= alert %></div><% end %>
+  <%= render "layouts/flash" %>
 
-    <div class="section-title">マイカード（<%= @cards.size %>枚）</div>
+  <div class="cards-layout">
+    <%# ---- 絞り込み・並び替え（画面の中だけで切り替える） ---- %>
+    <aside class="ds-panel card-filter" id="card-filter">
+      <fieldset>
+        <legend class="ds-label">種類</legend>
+        <% [["all", "すべて"], ["monster", "モンスター"], ["spell", "魔法"]].each_with_index do |(v, label), i| %>
+          <label class="check"><input type="radio" name="filter-type" value="<%= v %>" <%= 'checked' if i.zero? %>><span><%= label %></span></label>
+        <% end %>
+      </fieldset>
+      <fieldset>
+        <legend class="ds-label">族</legend>
+        <% Card::TIERS.sort.each do |t| %>
+          <label class="check"><input type="checkbox" name="filter-tier" value="<%= t %>"><span><%= t %>族</span></label>
+        <% end %>
+      </fieldset>
+      <fieldset>
+        <legend class="ds-label">並び替え</legend>
+        <% [["created", "作成順"], ["cost", "コストが低い順"], ["newest", "作成日が新しい順"]].each_with_index do |(v, label), i| %>
+          <label class="check"><input type="radio" name="sort" value="<%= v %>" <%= 'checked' if i.zero? %>><span><%= label %></span></label>
+        <% end %>
+      </fieldset>
+    </aside>
 
-    <div class="manage-grid">
-      <% @cards.each do |card| %>
-        <div class="manage-card <%= 'spell' if card.spell? %>">
-          <div class="manage-img">
-            <% if card.image.attached? %>
-              <%= image_tag card.image %>
-            <% else %>
-              <span class="manage-rune"><%= card.monster? ? "⬡" : "✦" %></span>
-            <% end %>
-            <div class="manage-cost"><%= card.cost %></div>
-          </div>
-
-          <div class="manage-body">
-            <div class="manage-name"><%= card.name %></div>
-
-            <% if card.monster? %>
-              <div class="manage-meta">モンスター ・ <%= card.tier %>族</div>
-              <div class="manage-stats">
-                <span class="manage-stat atk">ATK <%= card.attack %></span>
-                <span class="manage-stat def">DEF <%= card.defense %></span>
-              </div>
-            <% else %>
-              <div class="manage-meta spell">魔法カード</div>
-              <div class="manage-desc"><%= card.effect_description %></div>
-            <% end %>
-
-            <div class="manage-actions">
-              <%= link_to "編集", edit_card_path(card), class: "manage-btn" %>
-              <%= button_to "複製", duplicate_card_path(card),
-                    method: :post,
-                    class: "manage-btn",
-                    data: { turbo: false } %>
-              <%= button_to "削除", card_path(card),
-                    method: :delete,
-                    class: "manage-btn danger",
-                    data: { turbo: false },
-                    form: { onsubmit: "return confirm('「#{j card.name}」を削除しますか？');" } %>
-            </div>
+    <div class="manage-grid card-grid" id="card-grid">
+      <% @cards.each_with_index do |card, i| %>
+        <div class="manage-card card-item <%= 'spell' if card.spell? %>"
+             data-type="<%= card.card_type %>" data-tier="<%= card.tier %>" data-cost="<%= card.cost %>" data-order="<%= i %>">
+          <%= link_to edit_card_path(card), class: "card-item__face", title: "編集" do %>
+            <%= render "cards/face", card: card, size: "md" %>
+          <% end %>
+          <div class="manage-actions card-item__actions">
+            <%= link_to "編集", edit_card_path(card), class: "manage-btn" %>
+            <%= button_to "複製", duplicate_card_path(card),
+                  method: :post,
+                  class: "manage-btn",
+                  data: { turbo: false } %>
+            <%= button_to "削除", card_path(card),
+                  method: :delete,
+                  class: "manage-btn danger",
+                  data: { turbo: false },
+                  form: { onsubmit: "return confirm('「#{j card.name}」を削除しますか？');" } %>
           </div>
         </div>
       <% end %>
-
-      <%= link_to new_card_path, class: "manage-add" do %>
-        <div class="plus-icon">+</div>
-        カードを追加
-      <% end %>
+      <p class="empty-note card-grid__empty" id="card-grid-empty" <%= 'hidden' if @cards.any? %>>
+        <%= @cards.any? ? "条件に合うカードがありません" : "カードがありません。「カードを作成」から作りましょう。" %>
+      </p>
     </div>
   </div>
 </div>
+
+<script>
+  // 絞り込み・並び替え（サーバーには送らず、表示だけを切り替える）
+  (function () {
+    var panel = document.getElementById("card-filter");
+    var grid = document.getElementById("card-grid");
+    var empty = document.getElementById("card-grid-empty");
+    var items = Array.prototype.slice.call(grid.querySelectorAll(".card-item"));
+    if (!items.length) return;
+
+    function apply() {
+      var type = panel.querySelector('[name="filter-type"]:checked').value;
+      var tiers = Array.prototype.map.call(panel.querySelectorAll('[name="filter-tier"]:checked'), function (c) { return c.value; });
+      var sort = panel.querySelector('[name="sort"]:checked').value;
+      var shown = 0;
+
+      items.forEach(function (el) {
+        var ok = type === "all" || el.dataset.type === type;
+        if (ok && tiers.length && el.dataset.type === "monster") ok = tiers.indexOf(el.dataset.tier) !== -1;
+        if (ok && tiers.length && el.dataset.type === "spell" && type !== "spell") ok = false;
+        el.hidden = !ok;
+        if (ok) shown++;
+      });
+
+      var sorted = items.slice().sort(function (a, b) {
+        var oa = Number(a.dataset.order), ob = Number(b.dataset.order);
+        if (sort === "cost") return (Number(a.dataset.cost) - Number(b.dataset.cost)) || (oa - ob);
+        if (sort === "newest") return ob - oa;
+        return oa - ob;
+      });
+      sorted.forEach(function (el) { grid.insertBefore(el, empty); });
+      empty.hidden = shown > 0;
+    }
+
+    panel.addEventListener("change", apply);
+  })();
+</script>

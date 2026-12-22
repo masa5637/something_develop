@@ -1,0 +1,14 @@
+<%# 使い方: render "lobby/deck_radios", f: f, decks: decks, selected: deck, prefix: "cpu" %>
+<div class="deck-radios" role="radiogroup" aria-label="使用するデッキ">
+  <% decks.each do |d| %>
+    <% ok = d.valid_for_battle? %>
+    <label class="deck-radio <%= 'is-dim' unless ok %>" for="<%= prefix %>-deck-<%= d.id %>">
+      <%= f.radio_button :deck_id, d.id, id: "#{prefix}-deck-#{d.id}", checked: d == selected %>
+      <span class="deck-radio__text">
+        <span class="deck-radio__name"><%= d.name.presence || "名称未設定" %></span>
+        <span class="deck-radio__count"><%= d.total_count %> / <%= Deck::MAX_CARDS %>枚</span>
+      </span>
+      <span class="ds-badge <%= ok ? 'ds-badge--ok' : 'ds-badge--ng' %>"><%= ok ? "バトル可" : "条件未達" %></span>
+    </label>
+  <% end %>
+</div>

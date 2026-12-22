@@ -1,0 +1,39 @@
+/* W11 マイデッキ */
+.decks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 28px; }
+.decks-grid .empty-note { grid-column: 1 / -1; }
+.deck-card { padding: 32px; display: flex; flex-direction: column; }
+
+.deck-fan { display: flex; height: 124px; padding-left: 24px; margin-bottom: 20px; }
+.deck-fan__card {
+  width: 80px; height: 112px; margin-left: -18px; border-radius: var(--radius-md);
+  display: grid; place-items: center; font: 700 34px var(--font-serif); color: var(--gold-light);
+  background: var(--hatch), var(--art-bg); border: 1px solid var(--border);
+  box-shadow: 0 6px 14px rgba(0,0,0,.35);
+}
+.deck-fan__card:nth-child(1) { transform: rotate(-8deg) translateY(10px); }
+.deck-fan__card:nth-child(2) { transform: translateY(0); z-index: 1; }
+.deck-fan__card:nth-child(3) { transform: rotate(8deg) translateY(10px); z-index: 2; }
+.deck-fan__card.is-spell { background: var(--hatch), var(--art-bg-spell); color: #E8DAFF; }
+.deck-fan__card.is-empty { background: var(--surface-2); border-style: dashed; box-shadow: none; }
+
+.deck-card__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.deck-card-name { font: 700 21px var(--font-sans); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-card__meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 16px 0 12px; flex-wrap: wrap; }
+.deck-card-count  { font: 700 18px var(--font-num); color: var(--gold); }
+.deck-card-detail { font-size: 14px; color: var(--text-muted); }
+.deck-card__bar { margin-bottom: 20px; }
+.deck-card__bar > i { background: var(--gold); }
+.deck-card__bar.is-low > i { background: var(--attack); }
+
+.deck-card-actions { display: flex; gap: 8px; flex-wrap: nowrap; margin-top: auto; align-items: center; }
+.deck-card-actions .ds-btn { height: 44px; padding: 0 16px; white-space: nowrap; }
+.card-delete-btn {
+  margin-left: auto; height: 44px; padding: 0 4px; white-space: nowrap; background: none; border: 0; cursor: pointer;
+  font: 600 13px var(--font-sans); color: var(--text-dim);
+}
+.card-delete-btn:hover { color: var(--attack); }
+
+@media (max-width: 640px) {
+  .decks-grid { grid-template-columns: 1fr; gap: 20px; }
+  .deck-card { padding: 24px 20px; }
+}

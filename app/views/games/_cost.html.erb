@@ -1,8 +1,10 @@
 <div class="cost-row" title="コスト <%= cost %> / <%= Card::MAX_COST %>">
-  <% Card::MAX_COST.times do |i| %>
-    <span class="cost-pip <%= 'on' if i < cost %>"></span>
-  <% end %>
-  <span class="cost-num"><%= cost %> / <%= Card::MAX_COST %></span>
+  <span class="cost-pips" aria-hidden="true">
+    <% Card::MAX_COST.times do |i| %>
+      <span class="cost-pip <%= 'on' if i < cost %>"></span>
+    <% end %>
+  </span>
+  <span class="cost-num">コスト <%= cost %> / <%= Card::MAX_COST %></span>
 
   <% if local_assigns[:deck] %>
     <span class="count-chip <%= 'low' if deck <= 3 %>">デッキ <strong><%= deck %></strong></span>

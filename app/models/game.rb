@@ -19,6 +19,9 @@ class Game < ApplicationRecord
   # CPU戦の難易度（キー → 表示名）
   DIFFICULTIES = { "easy" => "弱", "mid" => "中", "hard" => "強" }.freeze
 
+  # この人がホストまたはゲストの対戦（ホーム画面の記録・最近の対戦で使う）
+  scope :involving, ->(user) { where(user_id: user.id).or(where(guest_id: user.id)) }
+
   ROOM_CODE_CHARS = %w[
     A B C D E F G H J K L M N P Q R S T U V W X Y Z 2 3 4 5 6 7 8 9
   ].freeze

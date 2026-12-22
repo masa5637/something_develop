@@ -1,23 +1,20 @@
-<% content_for :title, "オンライン対戦" %>
-<div class="pg">
-  <div class="topbar">
-    <a href="/" class="topbar-logo">ARCANA</a>
-    <div class="topbar-user">オンライン対戦</div>
-  </div>
-
-  <div class="wait-wrap">
-    <div class="lobby-title">部屋を作成しました</div>
+<div class="pg page wait-page">
+  <div class="wait-wrap ds-panel ds-panel--hero">
+    <div class="lobby-title wait-title">部屋を作成しました</div>
 
     <div class="room-code-display">
-      <div class="room-code" id="room-code"><%= @game.room_code %></div>
-      <div class="room-code-label">ルームコード</div>
+      <div class="room-code-label ds-label">ルームコード</div>
+      <div class="room-code" id="room-code"><% @game.room_code.to_s.each_char do |c| %><span class="room-code__char"><%= c %></span><% end %></div>
+      <p class="wait-hint">相手にこのコードを伝えてください</p>
     </div>
 
-    <button type="button" class="copy-btn" id="copy-btn">コードをコピー</button>
-
+    <div class="wait-spinner" aria-hidden="true"></div>
     <div class="waiting">相手の参加を<span>待機中</span>…</div>
 
-    <%= button_to "部屋を閉じる", game_path(@game), method: :delete, data: { turbo: false }, class: "back-btn" %>
+    <div class="wait-actions">
+      <button type="button" class="copy-btn ds-btn ds-btn--primary" id="copy-btn">コードをコピー</button>
+      <%= button_to "部屋を閉じる", game_path(@game), method: :delete, data: { turbo: false }, class: "back-btn ds-btn ds-btn--secondary" %>
+    </div>
   </div>
 </div>
 

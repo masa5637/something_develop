@@ -1,75 +1,108 @@
-<!-- Hero -->
-<div class="hero">
-  <div class="hero-bg"></div>
-  <div class="hero-deco"></div>
+<div class="page home">
+  <%= render "layouts/flash" %>
 
   <% if user_signed_in? %>
-    <%= link_to "ログアウト", destroy_user_session_path, class: "btn-login", data: hotwire_native_app? ? { turbo: true, turbo_method: :delete } : { turbo: false } %>
-  <% else %>
-    <%= link_to "ログイン", new_user_session_path, class: "btn-login" %>
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">ようこそ、<%= current_user.username.presence || "召喚師" %></h1>
+        <p class="page-sub">今日はどのデッキで戦いますか？</p>
+      </div>
+    </div>
   <% end %>
 
-  <div class="logo">ARCANA</div>
-  <div class="logo-sub">Card Battle</div>
-
-  <div class="hero-btns">
-    <%= link_to "対戦を始める", lobby_index_path, class: "btn-primary" %>
-    <%= link_to "デッキを編集", decks_path, class: "btn-secondary" %>
-  </div>
-</div>
-
-<!-- マイカード -->
-<div class="section">
-  <% if notice.present? %><div class="lobby-notice"><%= notice %></div><% end %>
-  <% if alert.present? %><div class="lobby-alert"><%= alert %></div><% end %>
-
-  <div class="section-title">マイカード（<%= @cards.size %>枚）</div>
-
-  <div class="manage-grid">
-    <% @cards.each do |card| %>
-      <div class="manage-card <%= 'spell' if card.spell? %>">
-        <div class="manage-img">
-          <% if card.image.attached? %>
-            <%= image_tag card.image %>
-          <% else %>
-            <span class="manage-rune"><%= card.monster? ? "⬡" : "✦" %></span>
-          <% end %>
-          <div class="manage-cost"><%= card.cost %></div>
-        </div>
-
-        <div class="manage-body">
-          <div class="manage-name"><%= card.name %></div>
-
-          <% if card.monster? %>
-            <div class="manage-meta">モンスター ・ <%= card.tier %>族</div>
-            <div class="manage-stats">
-              <span class="manage-stat atk">ATK <%= card.attack %></span>
-              <span class="manage-stat def">DEF <%= card.defense %></span>
-            </div>
-          <% else %>
-            <div class="manage-meta spell">魔法カード</div>
-            <div class="manage-desc"><%= card.effect_description %></div>
-          <% end %>
-
-          <div class="manage-actions">
-            <%= link_to "編集", edit_card_path(card), class: "manage-btn" %>
-            <%= button_to "複製", duplicate_card_path(card),
-                  method: :post,
-                  class: "manage-btn",
-                  data: { turbo: false } %>
-            <%= button_to "削除", card_path(card),
-                  method: :delete,
-                  class: "manage-btn danger",
-                  data: { turbo: false },
-                  form: { onsubmit: "return confirm('「#{j card.name}」を削除しますか？');" } %>
-          </div>
-        </div>
+  <div class="home-grid">
+    <%# ---- 対戦する（主役のパネル） ---- %>
+    <section class="hero ds-panel ds-panel--hero home-hero">
+      <span class="ds-watermark home-hero__mark" aria-hidden="true">戦</span>
+      <h2 class="home-hero__title">対戦する</h2>
+      <p class="home-hero__sub">CPUと腕試し、またはルームコードで友達と対戦</p>
+      <div class="hero-btns home-hero__btns">
+        <%= link_to "CPU対戦", lobby_index_path(mode: "cpu"), class: "btn-primary ds-btn ds-btn--primary" %>
+        <%= link_to "オンライン対戦", lobby_index_path(mode: "online"), class: "btn-secondary ds-btn ds-btn--secondary" %>
       </div>
-    <% end %>
+    </section>
 
-    <%= link_to new_card_path, class: "manage-add" do %>
-      <div class="plus-icon">+</div>
-      カードを追加
+    <% if user_signed_in? %>
+      <%# ---- あなたの記録 ---- %>
+      <section class="ds-panel home-stats">
+        <h2 class="ds-heading">あなたの記録</h2>
+        <dl class="home-stats__grid">
+          <div><dt>カード</dt><dd class="is-gold"><%= @cards.size %></dd></div>
+          <div><dt>デッキ</dt><dd class="is-gold"><%= @decks.size %></dd></div>
+          <div><dt>勝利</dt><dd class="is-win"><%= @wins %></dd></div>
+          <div><dt>敗北</dt><dd class="is-lose"><%= @losses %></dd></div>
+        </dl>
+      </section>
+
+      <%# ---- 対戦中のゲーム ---- %>
+      <% if @current_game %>
+        <% g = @current_game %>
+        <section class="home-resume">
+          <div>
+            <div class="home-resume__title">対戦中のゲームがあります</div>
+            <div class="home-resume__meta">
+              <% if g.waiting? %>
+                オンライン対戦・相手を待っています（<%= g.room_code %>）
+              <% else %>
+                <%= g.cpu_mode? ? "CPU対戦（#{Game::DIFFICULTIES[g.difficulty]}）" : "オンライン対戦" %>・ターン <%= g.state["turn_count"] %>
+              <% end %>
+            </div>
+          </div>
+          <%= link_to "再開する", game_path(g), class: "ds-btn ds-btn--primary ds-btn--sm" %>
+        </section>
+      <% end %>
     <% end %>
   </div>
+
+  <% if user_signed_in? %>
+    <div class="home-lists">
+      <%# ---- 最近の対戦 ---- %>
+      <section class="ds-panel">
+        <div class="section-head"><h2 class="ds-heading">最近の対戦</h2></div>
+        <% if @recent_games.empty? %>
+          <p class="home-empty">まだ対戦の記録がありません</p>
+        <% else %>
+          <ul class="home-list">
+            <% @recent_games.each do |g| %>
+              <% side = g.side_for(current_user) %>
+              <li class="home-list__row">
+                <% if g.winner == side %>
+                  <span class="ds-badge ds-badge--ok">勝利</span>
+                <% else %>
+                  <span class="ds-badge ds-badge--ng">敗北</span>
+                <% end %>
+                <span class="home-list__name">
+                  <%= g.cpu_mode? ? "CPU対戦（#{Game::DIFFICULTIES[g.difficulty]}）" : "オンライン vs #{g.display_name(g.foe_of(side))}" %>
+                </span>
+                <span class="home-list__meta"><%= l(g.updated_at.to_date, format: "%-m/%-d") %></span>
+              </li>
+            <% end %>
+          </ul>
+        <% end %>
+      </section>
+
+      <%# ---- マイデッキ ---- %>
+      <section class="ds-panel">
+        <div class="section-head">
+          <h2 class="ds-heading">マイデッキ</h2>
+          <%= link_to "すべて見る ›", decks_path, class: "ds-btn ds-btn--link" %>
+        </div>
+        <% if @decks.empty? %>
+          <p class="home-empty">デッキがありません。<%= link_to "デッキを作成する", new_deck_path, class: "ds-btn--link" %></p>
+        <% else %>
+          <ul class="home-list">
+            <% @decks.first(5).each do |deck| %>
+              <% ok = deck.valid_for_battle? %>
+              <li class="home-list__row">
+                <%= link_to (deck.name.presence || "名称未設定デッキ"), edit_deck_path(deck),
+                      class: "home-list__name home-list__deck #{'is-dim' unless ok}" %>
+                <span class="home-list__meta"><%= deck.total_count %>/<%= Deck::MAX_CARDS %></span>
+                <span class="ds-badge <%= ok ? 'ds-badge--ok' : 'ds-badge--ng' %>"><%= ok ? "バトル可" : "条件未達" %></span>
+              </li>
+            <% end %>
+          </ul>
+        <% end %>
+      </section>
+    </div>
+  <% end %>
 </div>

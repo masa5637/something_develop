@@ -1,0 +1,148 @@
+/* =====================================================================
+   全画面共通
+   ===================================================================== */
+
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; padding: 0; }
+
+html { -webkit-text-size-adjust: 100%; background: #0C0B12; }
+body {
+  min-height: 100vh;
+  background: var(--page-bg);
+  color: var(--text);
+  font: 400 var(--fs-body)/1.6 var(--font-sans);
+}
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+img { max-width: 100%; display: block; }
+[hidden] { display: none !important; }
+
+/* button_to が作る <form> をレイアウトに影響させない */
+form.button_to { display: contents; }
+
+.ds-icon { flex: none; display: inline-block; vertical-align: middle; }
+
+/* ---- ボタンの追加サイズ ---- */
+a.ds-btn { text-decoration: none; }
+.ds-btn--sm    { height: 36px; padding: 0 14px; font-size: 14px; }
+.ds-btn--block { width: 100%; }
+.ds-btn--link  { background: none; border: 0; color: var(--gold); height: auto; padding: 0; font: 600 14px var(--font-sans); letter-spacing: .04em; }
+.ds-btn--link:hover { text-decoration: underline; }
+.ds-btn--primary:hover:not(:disabled)   { background: #D4C489; }
+.ds-btn--secondary:hover:not(:disabled) { background: rgba(201,184,122,.08); }
+.ds-btn--danger:hover:not(:disabled)    { background: rgba(212,115,106,.08); }
+.ds-btn--ghost:hover:not(:disabled)     { background: #262046; }
+.ds-btn:focus-visible, .ds-chip:focus-visible, a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--gold); outline-offset: 2px;
+}
+
+/* =====================================================================
+   ヘッダー（WebHeader）
+   ===================================================================== */
+.app-header {
+  background: var(--bg-deep);
+  border-bottom: 1px solid var(--border-soft);
+}
+.app-header__inner {
+  max-width: 1440px; margin: 0 auto; height: 72px;
+  display: flex; align-items: center; gap: 40px; padding: 0 48px;
+}
+.app-logo {
+  font: 600 28px/1 "Cinzel", "Crimson Pro", var(--font-serif);
+  letter-spacing: .22em; color: var(--gold); white-space: nowrap;
+}
+.app-nav { display: flex; gap: 32px; flex: 1; min-width: 0; }
+.app-nav__link {
+  position: relative; padding: 24px 0; white-space: nowrap;
+  font: 600 15px var(--font-sans); color: var(--text-muted); letter-spacing: .04em;
+}
+.app-nav__link:hover { color: var(--text); }
+.app-nav__link.is-current { color: var(--gold); }
+.app-nav__link.is-current::after {
+  content: ""; position: absolute; left: 50%; bottom: 14px; width: 28px; height: 2px;
+  transform: translateX(-50%); background: var(--gold); border-radius: 1px;
+}
+.app-user { display: flex; align-items: center; gap: 12px; margin-left: auto; color: var(--text); }
+.app-user:hover .app-user__config { color: var(--gold); }
+.app-avatar {
+  width: 36px; height: 36px; border-radius: 50%; flex: none;
+  display: grid; place-items: center;
+  background: var(--gold); color: var(--on-gold); font: 600 16px var(--font-serif);
+}
+.app-user__name { font: 600 14px var(--font-sans); white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.app-user__config { color: var(--text-muted); }
+.app-header__guest { margin-left: auto; display: flex; gap: 8px; }
+
+/* =====================================================================
+   ページの枠・タイトル
+   ===================================================================== */
+.page { max-width: 1240px; margin: 0 auto; padding: 56px 48px 80px; }
+.page--narrow { max-width: 820px; }
+.page-head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
+  margin-bottom: 32px; flex-wrap: wrap;
+}
+.page-title { font: 600 36px/1.25 var(--font-serif); letter-spacing: .06em; }
+.page-sub   { margin-top: 8px; color: var(--text-muted); font-size: 15px; }
+.page-head__actions { display: flex; gap: 12px; flex-wrap: wrap; }
+
+.section-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px;
+}
+.section-head .ds-heading { font-size: 18px; }
+.section-head__meta { color: var(--text-muted); font-size: 14px; }
+
+/* ---- お知らせ（notice / alert）。文言はコントローラーのまま表示する ---- */
+.flash {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px; margin-bottom: 24px;
+  border-radius: var(--radius-sm); border: 1px solid; font-size: 14px;
+}
+.flash--notice { background: rgba(95,191,138,.08);  border-color: rgba(95,191,138,.4);  color: var(--heal); }
+.flash--alert  { background: rgba(212,115,106,.08); border-color: rgba(212,115,106,.45); color: var(--attack); }
+
+/* ---- フォーム共通 ---- */
+.form-field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+.form-field > label, .form-label { font: 600 12px var(--font-sans); letter-spacing: .14em; color: #B3A473; }
+.form-hint { font-size: 12px; color: var(--text-dim); }
+select.ds-input {
+  appearance: none; padding-right: 40px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--gold) 50%), linear-gradient(135deg, var(--gold) 50%, transparent 50%);
+  background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%;
+  background-size: 5px 5px; background-repeat: no-repeat;
+}
+input[type="file"].ds-input { padding: 12px 16px; height: auto; }
+
+.form-errors {
+  margin-bottom: 20px; padding: 12px 16px; border-radius: var(--radius-sm);
+  background: rgba(212,115,106,.08); border: 1px solid rgba(212,115,106,.45); color: var(--attack); font-size: 14px;
+}
+.form-errors h2 { font: 600 14px var(--font-sans); margin-bottom: 6px; }
+.form-errors ul { padding-left: 18px; }
+
+.empty-note {
+  padding: 32px; text-align: center; color: var(--text-muted);
+  border: 1px dashed var(--border); border-radius: var(--radius-lg);
+}
+
+/* ---- ルーン（画像がないカードの漢字） ---- */
+.card-img-tag { width: 100%; height: 100%; object-fit: cover; }
+
+/* =====================================================================
+   スマートフォン
+   ===================================================================== */
+@media (max-width: 900px) {
+  .app-header__inner { gap: 20px; padding: 0 20px; }
+  .app-nav { gap: 20px; }
+  .page { padding: 32px 20px 64px; }
+}
+@media (max-width: 640px) {
+  .app-header__inner { height: auto; flex-wrap: wrap; padding: 12px 16px 0; row-gap: 4px; }
+  .app-logo { font-size: 22px; }
+  .app-nav { order: 3; flex-basis: 100%; gap: 0; justify-content: space-between; overflow-x: auto; }
+  .app-nav__link { padding: 12px 4px 16px; font-size: 14px; }
+  .app-nav__link.is-current::after { bottom: 6px; }
+  .app-user__name { display: none; }
+  .page { padding: 24px 16px 56px; }
+  .page-title { font-size: 28px; }
+}

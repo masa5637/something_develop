@@ -1,0 +1,29 @@
+<%# Web ヘッダー（デザイン W03 など）。ログイン・新規登録・対戦画面では出さない %>
+<header class="app-header">
+  <div class="app-header__inner">
+    <a href="/" class="app-logo">ARCANA</a>
+
+    <% if user_signed_in? %>
+      <nav class="app-nav" aria-label="メイン">
+        <% [[:home, "ホーム", root_path],
+            [:battle, "対戦", lobby_index_path],
+            [:cards, "マイカード", cards_path],
+            [:decks, "マイデッキ", decks_path]].each do |key, label, path| %>
+          <%= link_to label, path, class: ["app-nav__link", ("is-current" if nav_section == key)].compact.join(" "),
+                aria: { current: (nav_section == key ? "page" : nil) } %>
+        <% end %>
+      </nav>
+
+      <%= link_to edit_user_registration_path, class: "app-user", title: "設定" do %>
+        <span class="app-avatar"><%= (current_user.username.presence || current_user.email).first %></span>
+        <span class="app-user__name"><%= current_user.username.presence || "プレイヤー" %></span>
+        <%= icon("config", size: 20, css: "app-user__config") %>
+      <% end %>
+    <% else %>
+      <div class="app-header__guest">
+        <%= link_to "ログイン", new_user_session_path, class: "ds-btn ds-btn--secondary ds-btn--sm" %>
+        <%= link_to "新規登録", new_user_registration_path, class: "ds-btn ds-btn--primary ds-btn--sm" %>
+      </div>
+    <% end %>
+  </div>
+</header>

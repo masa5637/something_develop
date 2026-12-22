@@ -1,0 +1,295 @@
+<%# カード作成・編集の共通フォーム（W09 モンスター / W10 魔法）
+    locals: title, submit_label, name_placeholder（作成のみ）, editing（編集なら true） %>
+<% action_labels = { "destroy" => "破壊", "damage" => "ダメージ", "heal" => "回復", "atk_up" => "ATK上昇", "atk_down" => "ATK下降" } %>
+<% is_spell = editing ? !@card.monster? : @card.spell? %>
+<% current_tier = @card.tier || Card::TIERS.first %>
+
+<div class="pg page card-form-page">
+  <div class="page-head">
+    <h1 class="page-title lobby-title"><%= title %></h1>
+    <%= link_to "‹ マイカードに戻る", cards_path, class: "ds-btn ds-btn--link" %>
+  </div>
+
+  <%= form_with model: @card, local: true, html: { class: "card-form-layout" } do |f| %>
+    <div class="form-area ds-panel ds-panel--hero card-form">
+
+      <% if @card.errors.any? %>
+        <div class="error-messages form-errors">
+          <ul>
+            <% @card.errors.full_messages.each do |msg| %>
+              <li><%= msg %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <%# ---- 種類 ---- %>
+      <div class="type-tabs ds-segmented" role="radiogroup" aria-label="カードタイプ">
+        <label class="type-tab">
+          <%= f.radio_button :card_type, "monster", checked: !is_spell, onchange: "toggleCardType('monster')" %>
+          モンスター
+        </label>
+        <label class="type-tab">
+          <%= f.radio_button :card_type, "spell", checked: is_spell, onchange: "toggleCardType('spell')" %>
+          魔法
+        </label>
+      </div>
+
+      <div class="card-form__head">
+        <%# ---- 画像 ---- %>
+        <label class="image-drop" for="card_image">
+          <% if editing && @card.image.attached? %>
+            <%= image_tag @card.image, class: "current-image-preview image-drop__img", id: "image-drop-img", alt: "現在の画像" %>
+          <% else %>
+            <img class="image-drop__img" id="image-drop-img" alt="" hidden>
+          <% end %>
+          <span class="image-drop__hint">
+            <span class="image-drop__plus">＋</span>
+            <%= editing ? "カード画像を変更" : "カード画像" %>
+          </span>
+          <%= f.file_field :image, accept: "image/*", class: "image-drop__input" %>
+        </label>
+
+        <%# ---- 名前 ---- %>
+        <div class="field form-field card-form__name">
+          <label for="card_name">カード名</label>
+          <%= f.text_field :name, placeholder: local_assigns[:name_placeholder], class: "ds-input", oninput: "updatePreview()" %>
+        </div>
+      </div>
+
+      <%# ---- モンスター ---- %>
+      <div id="monster-fields" style="<%= is_spell ? 'display:none;' : '' %>">
+        <div class="field form-field">
+          <span class="form-label">族（ATK + DEF の合計）</span>
+          <div class="chip-row" id="tier-select">
+            <% Card::TIERS.sort.each do |t| %>
+              <label class="chip-radio">
+                <%= f.radio_button :tier, t, checked: current_tier == t, onchange: "validateStats()" %>
+                <span class="ds-chip"><%= t %></span>
+              </label>
+            <% end %>
+          </div>
+        </div>
+
+        <div class="stat-field">
+          <div class="stat-field__head">
+            <label for="attack-input">攻撃力 ATK</label>
+            <%= f.number_field :attack, id: "attack-input", class: "stat-num ds-atk", min: 0, oninput: "validateStats()" %>
+          </div>
+          <input type="range" class="stat-range stat-range--atk" id="attack-range" min="0" step="10" aria-label="攻撃力">
+        </div>
+        <div class="stat-field">
+          <div class="stat-field__head">
+            <label for="defense-input">防御力 DEF</label>
+            <%= f.number_field :defense, id: "defense-input", class: "stat-num ds-def", min: 0, oninput: "validateStats()" %>
+          </div>
+          <input type="range" class="stat-range stat-range--def" id="defense-range" min="0" step="10" aria-label="防御力">
+        </div>
+        <div class="stat-warning" id="stat-warning"></div>
+      </div>
+
+      <%# ---- 魔法 ---- %>
+      <div id="spell-fields" style="<%= is_spell ? '' : 'display:none;' %>">
+        <div class="field form-field">
+          <span class="form-label">対象</span>
+          <div class="chip-row" id="card_effect_target">
+            <% Card::EFFECT_TARGETS.each do |k, v| %>
+              <label class="chip-radio chip-radio--arcane">
+                <%= f.radio_button :effect_target, k, onchange: "updateCostPreview()" %>
+                <span class="ds-chip"><%= v %></span>
+              </label>
+            <% end %>
+          </div>
+        </div>
+        <div class="field form-field">
+          <span class="form-label">効果</span>
+          <div class="chip-row" id="effect-action-select">
+            <% Card::EFFECT_ACTIONS.each_key do |k| %>
+              <label class="chip-radio chip-radio--arcane" title="<%= Card::EFFECT_ACTIONS[k] %>">
+                <%= f.radio_button :effect_action, k, onchange: "toggleValueField()" %>
+                <span class="ds-chip"><%= action_labels[k] %></span>
+              </label>
+            <% end %>
+          </div>
+        </div>
+        <div class="field value-field" id="effect-value-field" style="<%= Card::ACTIONS_REQUIRE_VALUE.include?(@card.effect_action) ? '' : 'display:none;' %>">
+          <label for="card_effect_value">数値（最大<%= Card::MAX_EFFECT_VALUE %>）</label>
+          <div class="stepper">
+            <button type="button" class="stepper__btn" onclick="stepValue(-10)" aria-label="10減らす">−</button>
+            <%= f.number_field :effect_value, placeholder: "例: 30", max: Card::MAX_EFFECT_VALUE, class: "stepper__input", oninput: "updatePreview()" %>
+            <button type="button" class="stepper__btn" onclick="stepValue(10)" aria-label="10増やす">＋</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="cost-preview">
+        <span><span class="cost-preview__label" id="cost-label">召喚コスト</span> <span class="cost-preview__detail" id="cost-detail"></span></span>
+        <span>コスト: <strong id="cost-preview">-</strong> / <%= Card::MAX_COST %></span>
+      </div>
+
+      <div class="card-form__actions">
+        <%= link_to "キャンセル", cards_path, class: "back-btn ds-btn ds-btn--secondary" %>
+        <%= f.submit submit_label, class: "btn-main ds-btn ds-btn--primary" %>
+      </div>
+    </div>
+
+    <%# ---- プレビュー ---- %>
+    <aside class="card-preview-wrap" aria-label="プレビュー">
+      <div class="ds-label card-preview-wrap__label">プレビュー</div>
+      <div class="card-preview ds-panel--hero" id="card-preview">
+        <div class="card-preview__top">
+          <span class="card-preview__cost" id="pv-cost">-</span>
+          <span class="card-preview__kind" id="pv-kind"></span>
+        </div>
+        <div class="card-preview__art" id="pv-art"><span id="pv-rune"></span></div>
+        <div class="card-preview__name" id="pv-name"></div>
+        <div class="card-preview__stats" id="pv-stats">
+          <div><span>攻撃力</span><strong class="ds-atk" id="pv-atk">0</strong></div>
+          <div><span>防御力</span><strong class="ds-def" id="pv-def">0</strong></div>
+        </div>
+        <div class="card-preview__effect" id="pv-effect"></div>
+      </div>
+    </aside>
+  <% end %>
+</div>
+
+<script>
+var actionsRequireValue = <%= raw Card::ACTIONS_REQUIRE_VALUE.to_json %>;
+var MONSTER_COSTS = <%= raw Card::MONSTER_COSTS.to_json %>;
+var TARGET_COSTS = <%= raw Card::TARGET_COSTS.to_json %>;
+var ACTION_COSTS = <%= raw Card::ACTION_COSTS.to_json %>;
+var TARGET_LABELS = <%= raw Card::EFFECT_TARGETS.to_json %>;
+var ACTION_LABELS = <%= raw Card::EFFECT_ACTIONS.to_json %>;
+var MAX_EFFECT_VALUE = <%= Card::MAX_EFFECT_VALUE %>;
+
+function checkedValue(name) {
+  var el = document.querySelector('input[name="card[' + name + ']"]:checked');
+  return el ? el.value : '';
+}
+function cardType() { return checkedValue('card_type') || 'monster'; }
+
+function toggleValueField() {
+  var action = checkedValue('effect_action');
+  var field = document.getElementById('effect-value-field');
+  field.style.display = actionsRequireValue.includes(action) ? 'flex' : 'none';
+  updateCostPreview();
+}
+
+function toggleCardType(type) {
+  document.getElementById('monster-fields').style.display = type === 'monster' ? 'block' : 'none';
+  document.getElementById('spell-fields').style.display = type === 'spell' ? 'block' : 'none';
+  updateCostPreview();
+}
+
+function validateStats() {
+  var tier = parseInt(checkedValue('tier'));
+  var atk = parseInt(document.getElementById('attack-input').value) || 0;
+  var def = parseInt(document.getElementById('defense-input').value) || 0;
+  var sum = atk + def;
+  var warning = document.getElementById('stat-warning');
+  if (sum !== tier) {
+    warning.textContent = '現在の合計: ' + sum + ' / ' + tier + '族にしてください';
+    warning.classList.remove('warning-ok');
+    warning.classList.add('warning-active');
+  } else {
+    warning.textContent = '✓ ' + tier + '族と一致しています';
+    warning.classList.remove('warning-active');
+    warning.classList.add('warning-ok');
+  }
+  syncRanges();
+  updateCostPreview();
+}
+
+function updateCostPreview() {
+  var cost = 0, detail = '';
+  if (cardType() === 'monster') {
+    cost = MONSTER_COSTS[checkedValue('tier')] || 0;
+  } else {
+    var t = TARGET_COSTS[checkedValue('effect_target')] || 0;
+    var a = ACTION_COSTS[checkedValue('effect_action')] || 0;
+    cost = t + a;
+    detail = '対象 ' + t + ' ＋ 効果 ' + a;
+  }
+  document.getElementById('cost-preview').textContent = cost;
+  document.getElementById('cost-label').textContent = cardType() === 'monster' ? '召喚コスト' : '発動コスト';
+  document.getElementById('cost-detail').textContent = detail;
+  updatePreview();
+}
+
+// ---- スライダー（攻撃力・防御力の入力欄と同じ値にする。送信はしない） ----
+function syncRanges() {
+  var tier = parseInt(checkedValue('tier')) || 300;
+  [['attack-input', 'attack-range'], ['defense-input', 'defense-range']].forEach(function (p) {
+    var range = document.getElementById(p[1]);
+    range.max = tier;
+    range.value = parseInt(document.getElementById(p[0]).value) || 0;
+    range.style.setProperty('--pct', Math.min(100, (Number(range.value) / tier) * 100) + '%');
+  });
+}
+['attack', 'defense'].forEach(function (k) {
+  document.getElementById(k + '-range').addEventListener('input', function () {
+    document.getElementById(k + '-input').value = this.value;
+    validateStats();
+  });
+});
+
+function stepValue(delta) {
+  var input = document.getElementById('card_effect_value');
+  var v = (parseInt(input.value) || 0) + delta;
+  input.value = Math.max(0, Math.min(MAX_EFFECT_VALUE, v));
+  updatePreview();
+}
+
+// ---- プレビュー ----
+function updatePreview() {
+  var type = cardType();
+  var name = document.getElementById('card_name').value.trim();
+  var preview = document.getElementById('card-preview');
+  preview.classList.toggle('is-spell', type === 'spell');
+  document.getElementById('pv-name').textContent = name || 'カード名';
+  var rune = (name.match(/\p{Script=Han}/u) || [name.charAt(0) || '札'])[0];
+  document.getElementById('pv-rune').textContent = rune;
+  document.getElementById('pv-cost').textContent = document.getElementById('cost-preview').textContent;
+  document.getElementById('pv-kind').textContent = type === 'monster' ? 'モンスター・' + checkedValue('tier') + '族' : '魔法';
+  document.getElementById('pv-stats').hidden = type !== 'monster';
+  document.getElementById('pv-effect').hidden = type === 'monster';
+  document.getElementById('pv-atk').textContent = parseInt(document.getElementById('attack-input').value) || 0;
+  document.getElementById('pv-def').textContent = parseInt(document.getElementById('defense-input').value) || 0;
+
+  var target = checkedValue('effect_target'), action = checkedValue('effect_action');
+  var text = '対象と効果を選んでください';
+  if (target && action) {
+    var value = document.getElementById('card_effect_value').value;
+    text = actionsRequireValue.includes(action)
+      ? TARGET_LABELS[target] + 'に' + value + 'の' + ACTION_LABELS[action]
+      : TARGET_LABELS[target] + 'を' + ACTION_LABELS[action];
+  }
+  document.getElementById('pv-effect').textContent = text;
+}
+
+// 画像を選んだらプレビューに出す
+document.getElementById('card_image').addEventListener('change', function () {
+  var file = this.files && this.files[0];
+  var img = document.getElementById('image-drop-img');
+  if (!file) return;
+  img.src = URL.createObjectURL(file);
+  img.hidden = false;
+  showPreviewImage(img.src);
+});
+function showPreviewImage(src) {
+  var art = document.getElementById('pv-art');
+  var old = art.querySelector('img');
+  if (old) old.remove();
+  var img = document.createElement('img');
+  img.src = src; img.alt = '';
+  art.appendChild(img);
+  art.classList.add('has-image');
+}
+(function () {
+  var img = document.getElementById('image-drop-img');
+  if (img && !img.hidden && img.getAttribute('src')) showPreviewImage(img.src);
+})();
+
+syncRanges();
+updateCostPreview();
+</script>
