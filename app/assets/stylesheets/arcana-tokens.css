@@ -212,9 +212,14 @@ body { background: var(--page-bg); color: var(--text); font-family: var(--font-s
 @keyframes ds-target  { 50% { box-shadow: 0 0 6px rgba(212,115,106,.4); } }
 
 /* 「視差効果を減らす」設定の人には、動きをフェードだけにする */
+/* ds-fade は「出て消える」アニメーション（最後が opacity 0）なので、ここでは使わない。
+   使うと、召喚したカードなど fx-* が付いた要素が透明のまま残ってしまう。 */
 @media (prefers-reduced-motion: reduce) {
-  [class*="fx-"], .is-targetable { animation: ds-fade .2s ease both !important; }
+  [class*="fx-"] { animation: ds-fade-in .2s ease both !important; }
+  .is-targetable { animation: none !important; }
+  .fx-direct::before, .fx-guard::after { animation: ds-fade .4s ease both !important; }
 }
+@keyframes ds-fade-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* =====================================================================
    今のクラスとの対応（置き換えの目安）
