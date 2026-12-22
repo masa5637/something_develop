@@ -1,24 +1,33 @@
 // ARCANA Card Battle — Lobby
 
+// CPU対戦: モード選択の横に準備パネルを出す / オンライン対戦: 画面全体を部屋の作成・参加に切り替える
 function showPanel(type) {
-  document.getElementById('mode-cards').style.display = 'none';
   document.getElementById('cpu-panel').classList.remove('visible');
   document.getElementById('online-panel').classList.remove('visible');
   document.getElementById(type + '-panel').classList.add('visible');
+  document.getElementById('mode-cards').style.display = type === 'online' ? 'none' : '';
+  document.querySelectorAll('.mode-card').forEach(function (c) {
+    c.classList.toggle('is-selected-mode', c.id === 'mode-card-' + type);
+  });
 }
 
 function hidePanel(type) {
-  document.getElementById('mode-cards').style.display = 'flex';
+  document.getElementById('mode-cards').style.display = '';
   document.getElementById(type + '-panel').classList.remove('visible');
+  document.querySelectorAll('.mode-card').forEach(function (c) { c.classList.remove('is-selected-mode'); });
 }
 
 function selectDiff(el, level) {
   document.querySelectorAll('.diff-btn').forEach(function (b) {
     b.classList.remove('active');
+    b.classList.remove('is-on');
   });
   el.classList.add('active');
+  el.classList.add('is-on');
   document.getElementById('difficulty-input').value = level;
-  document.getElementById('start-cpu-btn').classList.add('visible');
+  var start = document.getElementById('start-cpu-btn');
+  start.classList.add('visible');
+  start.disabled = false;
 }
 
 function switchRoomTab(tab) {

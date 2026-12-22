@@ -1,0 +1,115 @@
+/* W05 対戦（CPU対戦） / W06 オンライン対戦 */
+.lobby-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: start; }
+.lobby-layout:has(#cpu-panel.visible) { grid-template-columns: minmax(0, 1fr) 420px; }
+
+/* ---- モードカード ---- */
+.mode-cards { display: flex; flex-direction: column; gap: 20px; }
+.mode-card {
+  display: flex; align-items: center; gap: 28px; padding: 32px 36px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius-lg);
+  transition: border-color .15s, background .15s;
+}
+.mode-card:hover { border-color: var(--border); background: var(--surface-2); }
+.mode-card.is-selected-mode { border: 2px solid var(--defense); background: var(--surface-2); padding: 31px 35px; }
+.mode-icon {
+  width: 96px; height: 96px; flex: none; border-radius: var(--radius-lg);
+  display: grid; place-items: center; font: 700 48px/1 var(--font-serif); color: #fff;
+}
+.mode-icon.cpu    { background: #3E5F8C; }
+.mode-icon.online { background: #6A4BA6; }
+.mode-meta { flex: 1; min-width: 0; }
+.mode-name { font: 700 26px var(--font-sans); }
+.mode-desc { margin-top: 6px; color: var(--text-muted); }
+.mode-arrow { color: var(--gold); font-size: 28px; }
+
+.lobby-rules { padding: 20px 24px; }
+.lobby-rules .ds-heading { color: var(--gold); }
+.lobby-rules p { margin-top: 6px; color: var(--text-muted); font-size: 14px; }
+
+/* ---- パネル（JS が .visible を付けたら出す） ---- */
+#cpu-panel, #online-panel { display: none; }
+#cpu-panel.visible { display: block; padding: 32px; }
+#online-panel.visible { display: block; }
+
+.lobby-panel-title { font: 600 24px var(--font-serif); letter-spacing: .04em; margin-bottom: 24px; }
+#cpu-panel .form-label { display: block; margin: 0 0 12px; }
+.difficulty-row { margin-bottom: 24px; }
+.diff-btn { cursor: pointer; user-select: none; }
+.diff-btn:hover:not(.is-on) { color: var(--text); }
+.start-btn { margin-top: 20px; }
+.start-btn:disabled + .lobby-hint { display: block; }
+.lobby-hint { display: none; margin-top: 8px; text-align: center; font-size: 12px; color: var(--text-dim); }
+.lobby-note { color: var(--text-muted); font-size: 14px; }
+.lobby-note a { color: var(--gold); }
+
+/* ---- デッキの選択（ラジオ） ---- */
+.deck-radios { display: flex; flex-direction: column; gap: 12px; }
+.deck-radio {
+  display: flex; align-items: center; gap: 16px; padding: 16px 20px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius-md);
+}
+.deck-radio:hover { border-color: var(--border); }
+.deck-radio:has(input:checked) { border: 2px solid var(--gold); background: var(--surface-2); padding: 15px 19px; }
+.deck-radio input { width: 22px; height: 22px; flex: none; accent-color: var(--gold); }
+.deck-radio__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.deck-radio__name { font: 700 17px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-radio__count { font-size: 14px; color: var(--text-muted); }
+.deck-radio.is-dim .deck-radio__name { color: var(--text-muted); }
+
+/* ---- オンライン ---- */
+.lobby-online-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
+.room-tabs { display: none; margin-bottom: 16px; }
+.room-tab { background: none; border: 0; cursor: pointer; }
+.room-tab.active { background: var(--gold); color: var(--on-gold); }
+.room-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+.room-create, .room-join { padding: 36px 40px; }
+.room-rune {
+  width: 56px; height: 56px; border-radius: var(--radius-md); display: grid; place-items: center;
+  background: #2C2838; color: var(--gold); font: 600 28px var(--font-serif);
+}
+.room-rune.is-arcane { background: #2C2050; color: var(--arcane-light); }
+.room-title { margin-top: 20px; font: 700 26px var(--font-sans); }
+.room-desc { margin: 12px 0 24px; color: var(--text-muted); font-size: 14px; }
+.room-create .form-label, .room-join .form-label { display: block; margin: 0 0 12px; }
+.room-join .code-boxes + .form-label { margin-top: 24px; }
+
+/* 4文字のコード: 入力欄は 1 つ。上に透明で重ね、文字は 4 つの枠に表示する */
+.code-boxes { position: relative; display: inline-grid; grid-template-columns: repeat(4, 64px); gap: 12px; }
+.code-boxes__box {
+  height: 80px; display: grid; place-items: center;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md);
+  font: 500 36px var(--font-num); color: var(--gold-light);
+}
+.code-boxes__box.is-cursor { border: 2px solid var(--gold); }
+.code-boxes__input {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1;
+  opacity: 0; cursor: text; font-size: 16px;
+}
+
+@media (max-width: 1000px) {
+  .lobby-layout:has(#cpu-panel.visible) { grid-template-columns: 1fr; }
+  .room-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .mode-card { gap: 16px; padding: 20px; }
+  .mode-card.is-selected-mode { padding: 19px; }
+  .mode-icon { width: 60px; height: 60px; font-size: 30px; }
+  .mode-name { font-size: 19px; }
+  .mode-desc { font-size: 13px; }
+  #cpu-panel.visible { padding: 24px 20px; }
+  .lobby-online-head { flex-direction: column; align-items: flex-start; }
+  /* スマートフォンではタブで「作る / 入る」を切り替える */
+  .room-tabs { display: flex; }
+  .room-create, .room-join { display: none; padding: 24px 20px; }
+  .room-create.visible, .room-join.visible { display: block; }
+  .code-boxes { grid-template-columns: repeat(4, 56px); gap: 10px; }
+  .code-boxes__box { height: 68px; font-size: 30px; }
+}
+
+/* ラジオボタンの見た目（金の輪） */
+.deck-radio input {
+  appearance: none; border-radius: 50%; border: 2px solid var(--text-dim); background: transparent; display: grid; place-items: center;
+}
+.deck-radio input:checked { border-color: var(--gold); }
+.deck-radio input:checked::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--gold); }
+.join-btn { margin-top: 20px; }
