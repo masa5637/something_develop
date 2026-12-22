@@ -145,4 +145,36 @@ class Api::V1::GamesTest < ActionDispatch::IntegrationTest
     assert_equal "相手プレイヤー", json["games"].first["opponent_name"]
     assert_equal %w[difficulty finished_at id mode opponent_name result], json["games"].first.keys.sort
   end
+
+  test "ランダムマッチ: 1人目は 201 で待機、2人目は 200 で対戦開始" do
+    post "/api/v1/games/rooms/random", params: { deck_id: @host_deck.id }, headers: auth_headers(@host), as: :json
+    assert_response :created
+    game = json["game"]
+    assert_equal "waiting", game["status"]
+    assert_equal true, game["matchmaking"]
+    assert_nil game["room_code"]
+
+    post "/api/v1/games/rooms/random", params: { deck_id: @guest_deck.id }, headers: auth_headers(@guest), as: :json
+    assert_response :ok
+    assert_equal game["id"], json.dig("game", "id")
+    assert_equal "in_progress", json.dig("game", "status")
+    assert_equal false, json.dig("game", "matchmaking")
+    assert_equal @host.username, json.dig("game", "opponent", "name")
+  end
+
+  test "ランダムマッチのエラーと、待っている間の poll・キャンセル" do
+    post "/api/v1/games/rooms/random", headers: auth_headers(@host), as: :json
+    assert_error 422, "deck_required"
+
+    post "/api/v1/games/rooms/random", params: { deck_id: @host_deck.id }, headers: auth_headers(@host), as: :json
+    id = json.dig("game", "id")
+    travel 30.seconds
+    get "/api/v1/games/#{id}/poll", headers: auth_headers(@host)
+    assert_response :ok
+    assert_operator Time.zone.parse(Game.find(id).state["host_seen_at"]), :>, 5.seconds.ago
+
+    delete "/api/v1/games/#{id}", headers: auth_headers(@host)
+    assert_response :no_content
+    assert_not Game.exists?(id)
+  end
 end

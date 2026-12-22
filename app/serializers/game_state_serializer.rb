@@ -20,7 +20,8 @@ class GameStateSerializer
       difficulty: @game.difficulty,
       status: @game.status,
       version: @game.updated_at.utc.iso8601(6),
-      room_code: room_code
+      room_code: room_code,
+      matchmaking: @game.matchmaking?
     }
     return json.merge(waiting_fields) if @game.waiting?
 

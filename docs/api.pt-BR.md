@@ -205,10 +205,12 @@ JSON do deck:
 | POST | `/api/v1/games` | `deck_id`, `difficulty` (`easy` / `mid` / `hard`) | 201 `{ "game": estado }` (contra a CPU) | 404, 422 `invalid_difficulty`, 503 `cpu_deck_missing` |
 | POST | `/api/v1/games/rooms` | `deck_id` | 201 `{ "game": estado (em espera) }` | 422 `deck_required` / `deck_invalid` |
 | POST | `/api/v1/games/rooms/join` | `room_code`, `deck_id` | 200 `{ "game": estado }` | 404 `room_not_found`, 422 `own_room` / `deck_required` / `deck_invalid` |
+| POST | `/api/v1/games/rooms/random` | `deck_id` | Se achar adversário, 200 `{ "game": estado (em andamento) }`; senão 201 `{ "game": estado (em espera) }` | 422 `deck_required` / `deck_invalid` |
 | DELETE | `/api/v1/games/:id` | nenhum | 204 (fecha a sala em espera) | 404, 409 `cannot_close` |
 
 - **Contra a CPU, as regras do deck não são verificadas** (igual à Web hoje). Online, o deck precisa cumprir as regras.
 - O `room_code` é procurado sem espaços nas pontas e em maiúsculas, então pode ser enviado em minúsculas.
+- A partida aleatória (`rooms/random`) usa a mesma fila da 「ランダムマッチ」 da Web. Jogadores da Web e do iOS também se encontram. Veja "Partida aleatória" em "5. Fluxo da partida".
 - `games/current` serve para o aviso "há uma partida em andamento · continuar" da tela inicial (a mais recente em andamento ou em espera).
 
 Item de partida recente (`GET /api/v1/games`):
@@ -270,6 +272,7 @@ Tudo é visto do ponto de vista de quem está olhando. Os lados internos `player
   "status": "in_progress",
   "version": "2026-12-21T10:00:00.123456Z",
   "room_code": null,
+  "matchmaking": false,
   "turn_count": 4,
   "is_my_turn": true,
   "can_attack_this_turn": true,
@@ -306,7 +309,8 @@ Tudo é visto do ponto de vista de quem está olhando. Os lados internos `player
 | Campo | Descrição |
 |---|---|
 | `version` | Muda sempre que o tabuleiro muda (igual ao poll da Web). Compare com o `poll` e só busque o estado de novo quando mudar |
-| `room_code` | Só para o anfitrião, enquanto a sala está em espera. Senão `null` |
+| `room_code` | Só para o anfitrião, enquanto a sala está em espera. Senão `null` (salas de partida aleatória não têm código, então é sempre `null`) |
+| `matchmaking` | `true` só enquanto procura adversário na partida aleatória (em espera). Vira `false` quando a partida começa |
 | `is_my_turn` | Partida em andamento e é o seu turno |
 | `can_attack_this_turn` | `turn_count != 1` (no 1º turno de quem começa não se pode atacar) |
 | `cpu_turn` | `true` quando é o turno da CPU. Nesse período o iOS chama `cpu_step` |
@@ -355,6 +359,17 @@ Numa sala em espera ainda não há tabuleiro: `me` / `opponent` / `last_event` v
 5. As jogadas no seu turno são iguais às do modo CPU. No turno do adversário, só `poll`.
 6. Para desistir da sala durante a espera: `DELETE /api/v1/games/:id`.
 7. Se o app for fechado, ao abrir de novo `GET /api/v1/games/current` devolve a partida para continuar.
+
+### Partida aleatória (contra um desconhecido)
+
+1. `POST /api/v1/games/rooms/random` (`deck_id`).
+   - **200**: havia alguém esperando e a partida já começou (`status: "in_progress"`). Vá para a tela de batalha.
+   - **201**: ninguém esperando, então foi criada uma sala sua (`status: "waiting"`, `matchmaking: true`). Mostre a tela 「対戦相手を探しています」 ("procurando adversário").
+2. Enquanto espera, chame **`GET poll` a cada 2 s**. Quando alguém entrar, `status` vira `in_progress`.
+   - **Se o `poll` parar, depois de 20 s a sala deixa de ser encontrada** (para ninguém cair numa sala de quem fechou a tela). Quando o app voltar do segundo plano, chame `rooms/random` de novo ou retome o `poll`.
+3. Para desistir: `DELETE /api/v1/games/:id` (igual a fechar a sala).
+4. Se você já estiver esperando e chamar `rooms/random` de novo, não é criada outra sala: volta a mesma (com o `deck_id` desta chamada).
+5. Se dois jogadores chamarem ao mesmo tempo, um cria a sala e o outro entra nela (os dois nunca ficam esperando para sempre).
 
 ---
 
