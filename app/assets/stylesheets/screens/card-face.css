@@ -1,0 +1,26 @@
+/* カードの表面（_face）。.ds-card の大きさだけを場所ごとに変える */
+.card-face { height: auto; gap: 6px; padding: 8px; color: var(--text); }
+.card-face--sm { width: 110px; min-height: 156px; }
+.card-face--md { width: 100%; min-height: 214px; }
+.card-face--lg { width: 100%; }
+.card-face__top { display: flex; align-items: center; justify-content: space-between; gap: 4px; position: relative; }
+.card-face__kind { font: 600 11px var(--font-serif); color: #B3A473; letter-spacing: .04em; white-space: nowrap; }
+.ds-card--spell .card-face__kind { color: var(--arcane-light); }
+.card-face .ds-card__art { position: relative; height: auto; aspect-ratio: 3 / 2; overflow: hidden; }
+.card-face--md .ds-card__art { font-size: 46px; }
+.card-face--sm .ds-card__art { font-size: 32px; }
+.card-face__rune { line-height: 1; }
+.card-face__name {
+  position: relative; font-size: 13px; line-height: 1.35; text-align: center;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.card-face--sm .card-face__name { font-size: 11px; }
+.card-face .ds-card__stats { position: relative; height: 26px; gap: 4px; }
+.card-face .ds-card__stats span { display: inline-flex; align-items: center; gap: 3px; }
+.card-face--md .ds-card__stats { font-size: 14px; }
+.card-face__effect {
+  position: relative; font-size: 11px; line-height: 1.45; text-align: center; color: var(--text-muted);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.card-face--sm .card-face__effect { font-size: 10px; -webkit-line-clamp: 2; }
+.card-face .ds-card__stats { margin-top: auto; }

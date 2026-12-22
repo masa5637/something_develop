@@ -1,0 +1,47 @@
+/* W08 マイカード */
+.cards-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 32px; align-items: start; }
+.card-filter { padding: 24px; position: sticky; top: 24px; }
+.card-filter fieldset { border: 0; display: flex; flex-direction: column; gap: 10px; }
+.card-filter fieldset + fieldset { margin-top: 24px; }
+.card-filter legend { margin-bottom: 12px; }
+
+/* チェック（四角）の見た目。種類・並び替えは 1 つだけ選ぶ */
+.check { display: flex; align-items: center; gap: 12px; cursor: pointer; color: var(--text-muted); font-size: 15px; }
+.check input {
+  appearance: none; width: 20px; height: 20px; flex: none; margin: 0;
+  border: 1.5px solid var(--text-dim); border-radius: 3px; display: grid; place-items: center; cursor: pointer;
+}
+.check input:checked { background: var(--gold); border-color: var(--gold); }
+.check input:checked::after {
+  content: ""; width: 5px; height: 10px; margin-top: -2px;
+  border: solid var(--on-gold); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.check input:checked + span { color: var(--text); }
+.check input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px; }
+.card-grid__empty { grid-column: 1 / -1; }
+.card-item { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.card-item[hidden] { display: none; }
+.card-item__face { display: block; border-radius: var(--radius-md); transition: transform .12s; }
+.card-item__face:hover { transform: translateY(-3px); }
+.card-item__actions { display: flex; gap: 4px; }
+.manage-btn {
+  flex: 1; height: 30px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius-sm);
+  font: 600 12px var(--font-sans); color: var(--text-muted); cursor: pointer;
+}
+.card-item__actions .button_to { display: contents; }
+.manage-btn:hover { color: var(--gold); border-color: var(--border); }
+.manage-btn.danger:hover { color: var(--attack); border-color: rgba(212,115,106,.5); }
+
+@media (max-width: 900px) {
+  .cards-layout { grid-template-columns: 1fr; }
+  .card-filter { position: static; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 20px; }
+  .card-filter fieldset + fieldset { margin-top: 0; }
+}
+@media (max-width: 640px) {
+  .card-filter { grid-template-columns: 1fr 1fr; }
+  .card-filter fieldset:last-child { grid-column: 1 / -1; }
+  .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+}

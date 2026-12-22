@@ -1,0 +1,24 @@
+<%# カードの表面（.ds-card）。マイカード・デッキ編集・手札で使う
+    使い方: render "cards/face", card: card, size: "md"（sm / md / lg） %>
+<div class="ds-card card-face card-face--<%= local_assigns[:size] || 'md' %> <%= 'ds-card--spell' if card.spell? %>">
+  <div class="card-face__top">
+    <span class="ds-card__cost" title="コスト"><%= card.cost %></span>
+    <span class="card-face__kind"><%= card.monster? ? "#{card.tier}族" : "魔法" %></span>
+  </div>
+  <div class="ds-card__art">
+    <% if card.image.attached? %>
+      <%= image_tag card.image, class: "card-img-tag", alt: "" %>
+    <% else %>
+      <span class="card-face__rune" aria-hidden="true"><%= card_rune(card) %></span>
+    <% end %>
+  </div>
+  <div class="ds-card__name card-face__name"><%= card.name %></div>
+  <% if card.monster? %>
+    <div class="ds-card__stats">
+      <span class="ds-atk" title="攻撃力"><%= icon("sword", size: 12) %><%= card.attack %></span>
+      <span class="ds-def" title="防御力"><%= icon("shield", size: 12) %><%= card.defense %></span>
+    </div>
+  <% else %>
+    <div class="card-face__effect"><%= card.effect_description %></div>
+  <% end %>
+</div>
