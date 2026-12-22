@@ -1,0 +1,3 @@
+<%# notice / alert の文言はコントローラーが決めたまま表示する %>
+<% if notice.present? %><div class="flash flash--notice lobby-notice" role="status"><%= notice %></div><% end %>
+<% if alert.present? %><div class="flash flash--alert lobby-alert" role="alert"><%= alert %></div><% end %>
