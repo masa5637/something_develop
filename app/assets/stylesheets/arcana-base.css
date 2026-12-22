@@ -9,7 +9,6 @@ html { -webkit-text-size-adjust: 100%; background: #0C0B12; }
 body {
   min-height: 100vh;
   background: var(--page-bg);
-  background-attachment: fixed;
   color: var(--text);
   font: 400 var(--fs-body)/1.6 var(--font-sans);
 }
