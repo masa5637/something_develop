@@ -11,6 +11,7 @@
      data-detail
      data-name="<%= card.name %>"
      data-image="<%= card.image.attached? ? url_for(card.image) : '' %>"
+     data-image-style="<%= card_image_style(card) %>"
      data-rune="<%= card_rune(card) %>"
      data-tier="<%= card.tier %>"
      data-atk="<%= m[:atk] %>"
@@ -23,7 +24,7 @@
   <% end %>>
   <div class="fcard-img">
     <% if card.image.attached? %>
-      <%= image_tag card.image, class: "card-img-tag", alt: "" %>
+      <%= image_tag card.image, class: "card-img-tag", alt: "", style: card_image_style(card) %>
     <% else %>
       <span class="fcard-rune"><%= card_rune(card) %></span>
     <% end %>

@@ -51,6 +51,7 @@ class CardsController < ApplicationController
   end
 
   def card_params
-    params.require(:card).permit(:name, :card_type, :image, :tier, :attack, :defense, :effect_target, :effect_action, :effect_value)
+    params.require(:card).permit(:name, :card_type, :image, :tier, :attack, :defense, :effect_target, :effect_action, :effect_value,
+                                 :image_x, :image_y, :image_zoom)
   end
 end

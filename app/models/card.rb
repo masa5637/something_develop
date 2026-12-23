@@ -9,6 +9,9 @@ class Card < ApplicationRecord
   MAX_COST = 10
   MAX_EFFECT_VALUE = 300
 
+  # 画像の拡大率の上限（映す部分の調整）
+  MAX_IMAGE_ZOOM = 3.0
+
   # モンスター：族ごとのコスト
   MONSTER_COSTS = { 100 => 1, 150 => 2, 200 => 3, 300 => 5 }.freeze
 
@@ -52,6 +55,8 @@ class Card < ApplicationRecord
   validates :name, presence: true
   validates :card_type, inclusion: { in: %w[monster spell] }
   validate :image_must_be_appropriate
+  validates :image_x, :image_y, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 100 }
+  validates :image_zoom, numericality: { greater_than_or_equal_to: 1, less_than_or_equal_to: MAX_IMAGE_ZOOM }
 
   with_options if: -> { card_type == "monster" } do
     validates :tier, inclusion: { in: TIERS }
