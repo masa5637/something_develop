@@ -7,7 +7,7 @@
   </div>
   <div class="ds-card__art">
     <% if card.image.attached? %>
-      <%= image_tag card.image, class: "card-img-tag", alt: "" %>
+      <%= image_tag card.image, class: "card-img-tag", alt: "", style: card_image_style(card) %>
     <% else %>
       <span class="card-face__rune" aria-hidden="true"><%= card_rune(card) %></span>
     <% end %>

@@ -19,4 +19,16 @@ class CardTest < ActiveSupport::TestCase
     assert_not copy.persisted?
     assert copy.errors.any?
   end
+
+  test "画像の映す部分は 0〜100% と 1〜3 倍の範囲" do
+    card = cards(:one)
+    card.assign_attributes(image_x: 0, image_y: 100, image_zoom: 3)
+    assert card.valid?
+
+    card.assign_attributes(image_x: -1, image_y: 101, image_zoom: 0.5)
+    assert_not card.valid?
+    assert card.errors.key?(:image_x)
+    assert card.errors.key?(:image_y)
+    assert card.errors.key?(:image_zoom)
+  end
 end

@@ -142,12 +142,16 @@ Só as suas cartas. Carta de outra pessoa → 404.
 |---|---|---|---|---|
 | GET | `/api/v1/cards` | nenhum | 200 `{ "cards": [carta, ...] }` | |
 | GET | `/api/v1/cards/:id` | nenhum | 200 `{ "card": carta }` | 404 |
-| POST | `/api/v1/cards` | `card[name]`, `card[card_type]`, `card[tier]`, `card[attack]`, `card[defense]`, `card[effect_target]`, `card[effect_action]`, `card[effect_value]`, `card[image]` | 201 `{ "card": carta }` | 422 `validation_failed` / `invalid_image` / `parameter_missing` |
+| POST | `/api/v1/cards` | `card[name]`, `card[card_type]`, `card[tier]`, `card[attack]`, `card[defense]`, `card[effect_target]`, `card[effect_action]`, `card[effect_value]`, `card[image]`, `card[image_x]`, `card[image_y]`, `card[image_zoom]` | 201 `{ "card": carta }` | 422 `validation_failed` / `invalid_image` / `parameter_missing` |
 | PATCH | `/api/v1/cards/:id` | os mesmos (só os que mudam) | 200 `{ "card": carta }` | 404, 422 |
 | DELETE | `/api/v1/cards/:id` | nenhum | 204 (sai também dos decks) | 404 |
 | POST | `/api/v1/cards/:id/duplicate` | nenhum | 201 `{ "card": cópia }` (copia a imagem também) | 404, 422 |
 
 - Sem imagem: JSON (`{ "card": { ... } }`). Com imagem: `multipart/form-data` com `card[image]` (mesmo nome de parâmetro da Web).
+- **Parte da imagem a mostrar** (`image_focus`): a imagem original é salva sem mudança; isto diz qual parte mostrar.
+  - `x` / `y`: ponto que fica no centro do enquadramento, em % (canto superior esquerdo da imagem = 0, inferior direito = 100; 0 a 100, padrão 50 / 50). Para enviar: `card[image_x]` / `card[image_y]`.
+  - `zoom`: ampliação (1 a 3, padrão 1). Para enviar: `card[image_zoom]`.
+  - Como desenhar (igual à Web): escale a imagem para cobrir todo o quadro (mantendo a proporção), posicione de modo que o ponto (x%, y%) da imagem fique em (x%, y%) do quadro, e amplie `zoom` vezes em torno desse ponto. Em CSS: `object-fit: cover; object-position: x% y%; transform: scale(zoom); transform-origin: x% y%;`. Os mesmos valores servem para quadros de proporções diferentes.
 - Imagem: **JPEG / PNG / HEIC / WebP, até 5 MB**.
 
 JSON da carta:
@@ -160,6 +164,7 @@ JSON da carta:
   "effect_description": null,
   "cost": 3,
   "cost_resource": "cost",
+  "image_focus": { "x": 50.0, "y": 50.0, "zoom": 1.0 },
   "image_url": "https://arcana.example.jp/rails/active_storage/blobs/redirect/.../dragon.png",
   "created_at": "2026-12-21T10:00:00Z", "updated_at": "2026-12-21T10:00:00Z"
 }

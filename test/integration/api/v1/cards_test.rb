@@ -116,4 +116,13 @@ class Api::V1::CardsTest < ActionDispatch::IntegrationTest
       assert json.dig("error", "details", "fields", "image").present?
     end
   end
+
+  test "画像の映す部分を受け取り、image_focus で返す" do
+    patch "/api/v1/cards/#{cards(:one).id}", params: { card: { image_x: 10, image_y: 90, image_zoom: 2 } }, headers: @headers, as: :json
+    assert_response :ok
+    assert_equal({ "x" => 10.0, "y" => 90.0, "zoom" => 2.0 }, json.dig("card", "image_focus"))
+
+    patch "/api/v1/cards/#{cards(:one).id}", params: { card: { image_zoom: 5 } }, headers: @headers, as: :json
+    assert_error 422, "validation_failed"
+  end
 end

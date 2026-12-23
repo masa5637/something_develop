@@ -141,12 +141,16 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
 |---|---|---|---|---|
 | GET | `/api/v1/cards` | なし | 200 `{ "cards": [カード, ...] }` | |
 | GET | `/api/v1/cards/:id` | なし | 200 `{ "card": カード }` | 404 |
-| POST | `/api/v1/cards` | `card[name]`, `card[card_type]`, `card[tier]`, `card[attack]`, `card[defense]`, `card[effect_target]`, `card[effect_action]`, `card[effect_value]`, `card[image]` | 201 `{ "card": カード }` | 422 `validation_failed` / `invalid_image` / `parameter_missing` |
+| POST | `/api/v1/cards` | `card[name]`, `card[card_type]`, `card[tier]`, `card[attack]`, `card[defense]`, `card[effect_target]`, `card[effect_action]`, `card[effect_value]`, `card[image]`, `card[image_x]`, `card[image_y]`, `card[image_zoom]` | 201 `{ "card": カード }` | 422 `validation_failed` / `invalid_image` / `parameter_missing` |
 | PATCH | `/api/v1/cards/:id` | 同上（変える項目だけで可） | 200 `{ "card": カード }` | 404, 422 |
 | DELETE | `/api/v1/cards/:id` | なし | 204（デッキからも消える） | 404 |
 | POST | `/api/v1/cards/:id/duplicate` | なし | 201 `{ "card": コピー }`（画像もコピー） | 404, 422 |
 
 - 画像なしなら JSON（`{ "card": { ... } }`）、画像ありなら `multipart/form-data` で `card[image]` を送ります（Web と同じパラメータ名）。
+- **画像の映す部分**（`image_focus`）: 元の画像はそのまま保存し、表示のときにどこを映すかを持ちます。
+  - `x` / `y`: 枠の中心に合わせたい点。画像の左上を 0、右下を 100 とした %（0〜100、初期値 50 / 50）。送るときは `card[image_x]` / `card[image_y]`。
+  - `zoom`: 拡大率（1〜3、初期値 1）。送るときは `card[image_zoom]`。
+  - 表示のしかた（Web と同じ）: 画像を枠いっぱいに覆うように縮小・拡大し（アスペクト比は保つ）、画像の (x%, y%) の点が枠の (x%, y%) の位置に来るように置き、その点を中心に `zoom` 倍する。CSS なら `object-fit: cover; object-position: x% y%; transform: scale(zoom); transform-origin: x% y%;`。枠の縦横比が画面ごとに違っても同じ値で使えます。
 - 画像は **JPEG / PNG / HEIC / WebP、5MB まで**。
 
 カードの JSON:
@@ -159,6 +163,7 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
   "effect_description": null,
   "cost": 3,
   "cost_resource": "cost",
+  "image_focus": { "x": 50.0, "y": 50.0, "zoom": 1.0 },
   "image_url": "https://arcana.example.jp/rails/active_storage/blobs/redirect/.../dragon.png",
   "created_at": "2026-12-21T10:00:00Z", "updated_at": "2026-12-21T10:00:00Z"
 }

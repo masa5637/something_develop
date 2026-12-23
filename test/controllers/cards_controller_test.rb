@@ -68,4 +68,11 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "不適切な内容が含まれている可能性があるため使えません"
     end
   end
+
+  test "画像の映す部分を保存できる" do
+    patch card_url(@card), params: { card: { image_x: "25.5", image_y: "70", image_zoom: "1.6" } }
+    assert_redirected_to cards_url
+    @card.reload
+    assert_equal [25.5, 70.0, 1.6], [@card.image_x, @card.image_y, @card.image_zoom]
+  end
 end

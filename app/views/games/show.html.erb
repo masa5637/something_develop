@@ -267,6 +267,7 @@
         if (d.image) {
           var img = document.createElement("img");
           img.src = d.image;
+          img.style.cssText = d.imageStyle || "";
           img.alt = d.name;
           imgBox.appendChild(img);
         } else {
