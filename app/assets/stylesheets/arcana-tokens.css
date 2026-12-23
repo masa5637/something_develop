@@ -149,6 +149,8 @@ body { background: var(--page-bg); color: var(--text); font-family: var(--font-s
 .ds-card__name  { font-family: var(--font-serif) !important; }
 .ds-card__cost  { width: 20px; height: 20px; border-radius: 3px; background: #22344F; border: 1px solid #8FBCEB;
                   color: #fff; font: 800 12px var(--font-num); display: grid; place-items: center; }
+/* 魔法カードはマナで発動するので、数字の枠を紫にする */
+.ds-card__cost--mana { background: #3A2560; border-color: var(--arcane-light); }
 .ds-card__name  { font: 600 11px var(--font-serif); text-align: center; }
 .ds-card__stats { height: 24px; border-radius: 2px; background: #0E0C15; border: 1px solid var(--border); display: flex; justify-content: space-around; align-items: center;
                   font: 700 12px var(--font-num); }

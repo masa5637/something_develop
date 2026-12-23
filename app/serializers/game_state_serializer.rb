@@ -87,6 +87,8 @@ class GameStateSerializer
       max_hp: side == "cpu" ? Game::CPU_START_HP : Game::PLAYER_START_HP,
       cost: @game.cost_of(side),
       max_cost: Card::MAX_COST,
+      mana: @game.mana_of(side),
+      max_mana: Game::MAX_MANA,
       deck_count: @game.deck_count(side),
       hand_count: @game.hand_count(side)
     }

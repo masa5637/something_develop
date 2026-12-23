@@ -50,6 +50,10 @@
 }
 .cost-pip.on { background: var(--defense); }
 .cost-num { font: 700 14px var(--font-num); color: var(--defense); white-space: nowrap; }
+.mana-row { margin-top: 4px; }
+.mana-pip { clip-path: polygon(50% 0, 90% 50%, 50% 100%, 10% 50%); } /* マナはひし形 */
+.mana-pip.on { background: var(--arcane); }
+.mana-num { color: var(--arcane-light); }
 .count-row { display: flex; gap: 16px; margin-top: 10px; }
 .count-chip { font-size: 14px; color: var(--text-muted); }
 .count-chip b, .count-chip strong { font: 600 14px var(--font-num); color: var(--text-muted); margin-left: 4px; }
@@ -115,6 +119,7 @@
 .hand-area { margin-top: 28px; }
 .hand-label { text-align: center; font: 600 15px var(--font-sans); color: var(--text-muted); letter-spacing: .06em; margin-bottom: 14px; }
 .hand-label__cost { margin-left: 16px; color: var(--defense); }
+.hand-label__mana { margin-left: 12px; color: var(--arcane-light); }
 .hand-row { display: flex; justify-content: center; gap: 16px; padding: 12px 0 4px; flex-wrap: wrap; }
 .hcard-button { background: none; border: 0; padding: 0; cursor: pointer; border-radius: var(--radius-md); transition: transform .15s; }
 .hcard-button:not(:disabled):hover { transform: translateY(-12px); }

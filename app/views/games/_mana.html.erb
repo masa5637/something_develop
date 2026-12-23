@@ -1,0 +1,9 @@
+<%# マナ（魔法カードを発動するのに使う） %>
+<div class="cost-row mana-row" title="マナ <%= mana %> / <%= Game::MAX_MANA %>（魔法に使う）">
+  <span class="cost-pips mana-pips" aria-hidden="true">
+    <% Game::MAX_MANA.times do |i| %>
+      <span class="cost-pip mana-pip <%= 'on' if i < mana %>"></span>
+    <% end %>
+  </span>
+  <span class="cost-num mana-num">マナ <%= mana %> / <%= Game::MAX_MANA %></span>
+</div>
