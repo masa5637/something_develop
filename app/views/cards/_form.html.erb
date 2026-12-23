@@ -124,7 +124,7 @@
 
       <div class="cost-preview">
         <span><span class="cost-preview__label" id="cost-label">召喚コスト</span> <span class="cost-preview__detail" id="cost-detail"></span></span>
-        <span>コスト: <strong id="cost-preview">-</strong> / <%= Card::MAX_COST %></span>
+        <span><span id="cost-unit">コスト</span>: <strong id="cost-preview">-</strong> / <span id="cost-max"><%= Card::MAX_COST %></span></span>
       </div>
 
       <div class="card-form__actions">
@@ -148,6 +148,21 @@
           <div><span>防御力</span><strong class="ds-def" id="pv-def">0</strong></div>
         </div>
         <div class="card-preview__effect" id="pv-effect"></div>
+      </div>
+
+      <%# ---- 画像の映す部分（画像があるときだけ表示） ---- %>
+      <%= f.hidden_field :image_x, id: "image-x" %>
+      <%= f.hidden_field :image_y, id: "image-y" %>
+      <%= f.hidden_field :image_zoom, id: "image-zoom" %>
+      <div class="image-focus" id="image-focus" hidden>
+        <p class="image-focus__hint">プレビューの絵をドラッグすると、映す位置を動かせます</p>
+        <div class="image-focus__row">
+          <label for="image-zoom-range">拡大</label>
+          <input type="range" class="stat-range image-focus__range" id="image-zoom-range"
+                 min="1" max="<%= Card::MAX_IMAGE_ZOOM %>" step="0.05" aria-label="画像の拡大">
+          <span class="image-focus__value" id="image-zoom-value">1.0倍</span>
+        </div>
+        <button type="button" class="ds-btn ds-btn--link image-focus__reset" id="image-focus-reset">位置と拡大をリセット</button>
       </div>
     </aside>
   <% end %>
@@ -211,7 +226,11 @@ function updateCostPreview() {
     detail = '対象 ' + t + ' ＋ 効果 ' + a;
   }
   document.getElementById('cost-preview').textContent = cost;
-  document.getElementById('cost-label').textContent = cardType() === 'monster' ? '召喚コスト' : '発動コスト';
+  var isMonster = cardType() === 'monster';
+  document.getElementById('cost-label').textContent = isMonster ? '召喚コスト' : '発動マナ';
+  document.getElementById('cost-unit').textContent = isMonster ? 'コスト' : 'マナ';
+  document.getElementById('cost-max').textContent = isMonster ? <%= Card::MAX_COST %> : <%= Game::MAX_MANA %>;
+  document.getElementById('pv-cost').classList.toggle('card-preview__cost--mana', !isMonster);
   document.getElementById('cost-detail').textContent = detail;
   updatePreview();
 }
@@ -274,6 +293,7 @@ document.getElementById('card_image').addEventListener('change', function () {
   if (!file) return;
   img.src = URL.createObjectURL(file);
   img.hidden = false;
+  setFocus(50, 50, 1); // 新しい画像は真ん中・等倍から
   showPreviewImage(img.src);
 });
 function showPreviewImage(src) {
@@ -281,10 +301,83 @@ function showPreviewImage(src) {
   var old = art.querySelector('img');
   if (old) old.remove();
   var img = document.createElement('img');
-  img.src = src; img.alt = '';
+  img.src = src; img.alt = ''; img.draggable = false;
   art.appendChild(img);
   art.classList.add('has-image');
+  document.getElementById('image-focus').hidden = false;
+  applyFocus();
 }
+
+// ---- 画像の映す部分（中心の点 x/y % と拡大率）。元の画像は変えず、表示のときに使う ----
+var MAX_ZOOM = <%= Card::MAX_IMAGE_ZOOM %>;
+function focusValues() {
+  return {
+    x: parseFloat(document.getElementById('image-x').value) || 50,
+    y: parseFloat(document.getElementById('image-y').value) || 50,
+    zoom: parseFloat(document.getElementById('image-zoom').value) || 1
+  };
+}
+function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
+function setFocus(x, y, zoom) {
+  document.getElementById('image-x').value = clamp(x, 0, 100).toFixed(2);
+  document.getElementById('image-y').value = clamp(y, 0, 100).toFixed(2);
+  document.getElementById('image-zoom').value = clamp(zoom, 1, MAX_ZOOM).toFixed(2);
+  applyFocus();
+}
+// カード画面（cards_helper の card_image_style）と同じ見せ方
+function focusStyle(img) {
+  var f = focusValues();
+  img.style.objectPosition = f.x + '% ' + f.y + '%';
+  img.style.transform = 'scale(' + f.zoom + ')';
+  img.style.transformOrigin = f.x + '% ' + f.y + '%';
+}
+function applyFocus() {
+  var f = focusValues();
+  ['#pv-art img', '#image-drop-img'].forEach(function (sel) {
+    var img = document.querySelector(sel);
+    if (img) focusStyle(img);
+  });
+  var range = document.getElementById('image-zoom-range');
+  range.value = f.zoom;
+  range.style.setProperty('--pct', ((f.zoom - 1) / (MAX_ZOOM - 1)) * 100 + '%');
+  document.getElementById('image-zoom-value').textContent = f.zoom.toFixed(1) + '倍';
+}
+document.getElementById('image-zoom-range').addEventListener('input', function () {
+  var f = focusValues();
+  setFocus(f.x, f.y, parseFloat(this.value));
+});
+document.getElementById('image-focus-reset').addEventListener('click', function () { setFocus(50, 50, 1); });
+
+// プレビューの絵をドラッグして中心の点を動かす（指でもマウスでも）
+(function () {
+  var art = document.getElementById('pv-art');
+  var drag = null;
+  art.addEventListener('pointerdown', function (e) {
+    var img = art.querySelector('img');
+    if (!img) return;
+    e.preventDefault();
+    art.setPointerCapture(e.pointerId);
+    var f = focusValues();
+    var box = art.getBoundingClientRect();
+    var ratio = (img.naturalWidth || 1) / (img.naturalHeight || 1);
+    // 枠を覆うように表示されたときの絵の大きさ（拡大込み）から、1px で何 % 動くかを決める
+    var w = Math.max(box.width, box.height * ratio) * f.zoom;
+    var h = Math.max(box.height, box.width / ratio) * f.zoom;
+    drag = { sx: e.clientX, sy: e.clientY, x: f.x, y: f.y,
+             rx: Math.max(w - box.width, box.width * 0.25), ry: Math.max(h - box.height, box.height * 0.25) };
+    art.classList.add('is-dragging');
+  });
+  art.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    // 絵を右へ動かす = 左側を映す = 中心の点が左へ
+    var x = drag.x - (e.clientX - drag.sx) / drag.rx * 100;
+    var y = drag.y - (e.clientY - drag.sy) / drag.ry * 100;
+    setFocus(x, y, focusValues().zoom);
+  });
+  ['pointerup', 'pointercancel'].forEach(function (t) {
+    art.addEventListener(t, function () { drag = null; art.classList.remove('is-dragging'); });
+  });
+})();
 (function () {
   var img = document.getElementById('image-drop-img');
   if (img && !img.hidden && img.getAttribute('src')) showPreviewImage(img.src);

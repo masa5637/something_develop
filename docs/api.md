@@ -124,14 +124,14 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
     "single_target_effects": ["enemy_monster", "self_monster"]
   },
   "deck": { "max_cards": 25, "min_monster": 5, "min_spell": 5, "max_tier_300": 2 },
-  "game": { "player_start_hp": 2000, "cpu_start_hp": 2000, "hand_size": 5, "field_limit": 5, "start_cost": 3, "cost_refund_rate": 0.5 },
+  "game": { "player_start_hp": 2000, "cpu_start_hp": 2000, "hand_size": 5, "field_limit": 5, "start_cost": 3, "cost_refund_rate": 0.5, "start_mana": 1, "max_mana": 10, "mana_per_kill": 1 },
   "difficulties": [ { "key": "easy", "label": "弱" }, { "key": "mid", "label": "中" }, { "key": "hard", "label": "強" } ]
 }
 ```
 
 カードの作り方のルール（モデルのバリデーション）:
 - モンスター: `tier` は `tiers` のどれか。`attack + defense == tier`、どちらも 0 以上の整数。コストは `monster_costs[tier]`。
-- 魔法: `effect_target` と `effect_action` が必須。`actions_require_value` に入っている効果は `effect_value`（1〜`max_effect_value`）も必須。コストは `target_costs[target] + action_costs[action]`。
+- 魔法: `effect_target` と `effect_action` が必須。`actions_require_value` に入っている効果は `effect_value`（1〜`max_effect_value`）も必須。必要な**マナ**は `target_costs[target] + action_costs[action]`（魔法はコストではなくマナで発動する）。
 
 ### 3-3. カード
 
@@ -141,12 +141,16 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
 |---|---|---|---|---|
 | GET | `/api/v1/cards` | なし | 200 `{ "cards": [カード, ...] }` | |
 | GET | `/api/v1/cards/:id` | なし | 200 `{ "card": カード }` | 404 |
-| POST | `/api/v1/cards` | `card[name]`, `card[card_type]`, `card[tier]`, `card[attack]`, `card[defense]`, `card[effect_target]`, `card[effect_action]`, `card[effect_value]`, `card[image]` | 201 `{ "card": カード }` | 422 `validation_failed` / `invalid_image` / `parameter_missing` |
+| POST | `/api/v1/cards` | `card[name]`, `card[card_type]`, `card[tier]`, `card[attack]`, `card[defense]`, `card[effect_target]`, `card[effect_action]`, `card[effect_value]`, `card[image]`, `card[image_x]`, `card[image_y]`, `card[image_zoom]` | 201 `{ "card": カード }` | 422 `validation_failed` / `invalid_image` / `parameter_missing` |
 | PATCH | `/api/v1/cards/:id` | 同上（変える項目だけで可） | 200 `{ "card": カード }` | 404, 422 |
 | DELETE | `/api/v1/cards/:id` | なし | 204（デッキからも消える） | 404 |
 | POST | `/api/v1/cards/:id/duplicate` | なし | 201 `{ "card": コピー }`（画像もコピー） | 404, 422 |
 
 - 画像なしなら JSON（`{ "card": { ... } }`）、画像ありなら `multipart/form-data` で `card[image]` を送ります（Web と同じパラメータ名）。
+- **画像の映す部分**（`image_focus`）: 元の画像はそのまま保存し、表示のときにどこを映すかを持ちます。
+  - `x` / `y`: 枠の中心に合わせたい点。画像の左上を 0、右下を 100 とした %（0〜100、初期値 50 / 50）。送るときは `card[image_x]` / `card[image_y]`。
+  - `zoom`: 拡大率（1〜3、初期値 1）。送るときは `card[image_zoom]`。
+  - 表示のしかた（Web と同じ）: 画像を枠いっぱいに覆うように縮小・拡大し（アスペクト比は保つ）、画像の (x%, y%) の点が枠の (x%, y%) の位置に来るように置き、その点を中心に `zoom` 倍する。CSS なら `object-fit: cover; object-position: x% y%; transform: scale(zoom); transform-origin: x% y%;`。枠の縦横比が画面ごとに違っても同じ値で使えます。
 - 画像は **JPEG / PNG / HEIC / WebP、5MB まで**。
 
 カードの JSON:
@@ -158,6 +162,8 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
   "effect_target": null, "effect_action": null, "effect_value": null,
   "effect_description": null,
   "cost": 3,
+  "cost_resource": "cost",
+  "image_focus": { "x": 50.0, "y": 50.0, "zoom": 1.0 },
   "image_url": "https://arcana.example.jp/rails/active_storage/blobs/redirect/.../dragon.png",
   "created_at": "2026-12-21T10:00:00Z", "updated_at": "2026-12-21T10:00:00Z"
 }
@@ -250,7 +256,7 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
 4. 自分の手番か（`cpu_step` と `surrender` 以外） → 違えば 409 `not_your_turn`
 5. 必須の整数パラメータ → なければ 422 `parameter_missing`、整数でなければ 422 `parameter_invalid`
 
-**ルールに合わない操作（コスト不足、場がいっぱい、攻撃済みのモンスターなど）は、エラーではなく 200 で返ります。** モデルが何もしないか、本人だけに見えるログ（例「コストが足りません（必要 3 / 現在 2）」）を残すので、iOS 側は返ってきた `log` の最後の行を表示してください。
+**ルールに合わない操作（コスト不足、場がいっぱい、攻撃済みのモンスターなど）は、エラーではなく 200 で返ります。** モデルが何もしないか、本人だけに見えるログ（例「コストが足りません（必要 3 / 現在 2）」「マナが足りません（必要 2 / 現在 1）」）を残すので、iOS 側は返ってきた `log` の最後の行を表示してください。
 
 `poll` の応答:
 
@@ -282,7 +288,7 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
     "name": "あなた",
     "avatar_label": "ma",
     "hp": 1650, "max_hp": 2000,
-    "cost": 5, "max_cost": 10,
+    "cost": 5, "max_cost": 10, "mana": 3, "max_mana": 10,
     "deck_count": 14, "hand_count": 5,
     "hand": [
       { "card": { "id": 21, "name": "スライム", "...": "カードの JSON" }, "playable": true, "action": "play_card" }
@@ -296,7 +302,7 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
     "name": "相手プレイヤー",
     "avatar_label": "CPU",
     "hp": 1200, "max_hp": 2000,
-    "cost": 4, "max_cost": 10,
+    "cost": 4, "max_cost": 10, "mana": 6, "max_mana": 10,
     "deck_count": 13, "hand_count": 4,
     "field": [ { "index": 0, "...": "同じ形式" } ]
   },
@@ -316,7 +322,9 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
 | `cpu_turn` | CPU 戦で CPU の手番の時 `true`。この間 iOS は `cpu_step` を呼ぶ |
 | `winner` | 終了した時だけ `"me"` か `"opponent"`、それ以外は `null` |
 | `me.name` / `opponent.name` | Web の対戦画面と同じ表示。CPU 戦は「あなた」と「相手プレイヤー」、オンラインは「名前（あなた）」と相手の名前 |
-| `hand[].playable` | 自分の手番、保留中の魔法・攻撃がない、コストが足りる、のすべてを満たす時 `true`（Web でボタンが押せる条件と同じ） |
+| `hand[].playable` | 自分の手番、保留中の魔法・攻撃がない、コスト（魔法はマナ）が足りる、のすべてを満たす時 `true`（Web でボタンが押せる条件と同じ） |
+| `mana` / `max_mana` | 魔法に使うマナ。1 から始まり、自分のターンが来るたび +1、モンスターを倒すたび（攻撃でも魔法でも）倒した側に +1。上限 10 |
+| カードの `cost_resource` | `"cost"`（モンスター。召喚にコストを使う）か `"mana"`（魔法。発動にマナを使う）。必要な数は `cost` |
 | `hand[].action` | 押した時に呼ぶエンドポイント。モンスターは `play_card`、魔法は `select_spell` |
 | `field[].atk` | 今の攻撃力（`base_atk` + 魔法の効果）。`max_hp` はカードの族（tier） |
 | `field[].attacked` | このターンもう攻撃したか |

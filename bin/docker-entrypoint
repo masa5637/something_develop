@@ -3,6 +3,8 @@
 # If running the rails server then create or migrate existing database
 if [ "${1}" == "./bin/rails" ] && [ "${2}" == "server" ]; then
   ./bin/rails db:prepare
+  # CPU 対戦用のアカウントとデッキを用意する（何度実行しても同じ結果になる）
+  ./bin/rails db:seed
 fi
 
 exec "${@}"

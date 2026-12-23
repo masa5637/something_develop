@@ -77,7 +77,7 @@
           <div class="pool-item" data-type="<%= card.card_type %>">
             <span class="pool-item__rune <%= 'is-spell' if card.spell? %>">
               <% if card.image.attached? %>
-                <%= image_tag card.image, class: "card-img-tag", alt: "" %>
+                <%= image_tag card.image, class: "card-img-tag", alt: "", style: card_image_style(card) %>
               <% else %>
                 <%= card_rune(card) %>
               <% end %>
@@ -88,7 +88,7 @@
                 <% if card.monster? %>
                   <%= card.tier %>族・コスト<%= card.cost %>・ATK <%= card.attack %> DEF <%= card.defense %>
                 <% else %>
-                  魔法・コスト<%= card.cost %>・<%= card.effect_description %>
+                  魔法・マナ<%= card.cost %>・<%= card.effect_description %>
                 <% end %>
               </span>
             </span>

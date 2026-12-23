@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_23_090000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_23_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -66,6 +66,9 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_090000) do
     t.string "effect_target"
     t.string "effect_action"
     t.integer "effect_value"
+    t.float "image_x", default: 50.0, null: false
+    t.float "image_y", default: 50.0, null: false
+    t.float "image_zoom", default: 1.0, null: false
     t.index ["user_id"], name: "index_cards_on_user_id"
   end
 

@@ -19,7 +19,9 @@ class CardSerializer
       effect_value: monster ? nil : @card.effect_value,
       effect_description: @card.effect_description,
       cost: @card.cost,
+      cost_resource: monster ? "cost" : "mana",
       image_url: @card.image.attached? ? @image_url_builder.call(@card.image) : nil,
+      image_focus: { x: @card.image_x, y: @card.image_y, zoom: @card.image_zoom },
       created_at: @card.created_at&.iso8601,
       updated_at: @card.updated_at&.iso8601
     }

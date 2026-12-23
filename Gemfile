@@ -72,3 +72,5 @@ group :test do
 end
 
 gem "anthropic", "~> 2.25"
+
+gem "aws-sdk-s3", "~> 1.250", :require => false

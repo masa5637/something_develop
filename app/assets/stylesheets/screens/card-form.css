@@ -109,6 +109,7 @@
   width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
   background: var(--defense); border: 2px solid #8FBCEB; color: #fff; font: 800 20px var(--font-num);
 }
+.card-preview__cost--mana { background: #3A2560; border-color: var(--arcane-light); }
 .card-preview__kind { font: 600 14px var(--font-sans); color: var(--gold); }
 .card-preview.is-spell .card-preview__kind { color: var(--arcane-light); }
 .card-preview__art {
@@ -119,6 +120,17 @@
 .card-preview.is-spell .card-preview__art { background: var(--hatch), var(--art-bg-spell); color: #fff; }
 .card-preview__art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .card-preview__art.has-image #pv-rune { display: none; }
+.card-preview__art.has-image { cursor: grab; touch-action: none; user-select: none; }
+.card-preview__art.is-dragging { cursor: grabbing; }
+
+/* 画像の映す部分 */
+.image-focus { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.image-focus[hidden] { display: none; }
+.image-focus__hint { margin: 0; font-size: 13px; color: var(--text-muted); text-align: center; }
+.image-focus__row { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--text-muted); }
+.image-focus__range { flex: 1; --fill: var(--gold); }
+.image-focus__value { min-width: 44px; text-align: right; font: 700 14px var(--font-num); color: var(--gold-light); }
+.image-focus__reset { align-self: center; }
 .card-preview__name { position: relative; margin: 18px 0; text-align: center; font: 700 22px var(--font-sans); overflow-wrap: anywhere; }
 .card-preview__stats { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .card-preview__stats div {

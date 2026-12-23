@@ -125,14 +125,14 @@ Devolve as constantes dos models como estão. Leia os números daqui em vez de f
     "single_target_effects": ["enemy_monster", "self_monster"]
   },
   "deck": { "max_cards": 25, "min_monster": 5, "min_spell": 5, "max_tier_300": 2 },
-  "game": { "player_start_hp": 2000, "cpu_start_hp": 2000, "hand_size": 5, "field_limit": 5, "start_cost": 3, "cost_refund_rate": 0.5 },
+  "game": { "player_start_hp": 2000, "cpu_start_hp": 2000, "hand_size": 5, "field_limit": 5, "start_cost": 3, "cost_refund_rate": 0.5, "start_mana": 1, "max_mana": 10, "mana_per_kill": 1 },
   "difficulties": [ { "key": "easy", "label": "弱" }, { "key": "mid", "label": "中" }, { "key": "hard", "label": "強" } ]
 }
 ```
 
 Regras para criar cartas (validações do model):
 - Monstro: `tier` deve ser um de `tiers`; `attack + defense == tier`, ambos inteiros ≥ 0. Custo = `monster_costs[tier]`.
-- Magia: `effect_target` e `effect_action` são obrigatórios. Para efeitos em `actions_require_value`, `effect_value` (1 a `max_effect_value`) também é obrigatório. Custo = `target_costs[target] + action_costs[action]`.
+- Magia: `effect_target` e `effect_action` são obrigatórios. Para efeitos em `actions_require_value`, `effect_value` (1 a `max_effect_value`) também é obrigatório. A **mana** necessária = `target_costs[target] + action_costs[action]` (magias são ativadas com mana, não com custo).
 
 ### 3-3. Cartas
 
@@ -142,12 +142,16 @@ Só as suas cartas. Carta de outra pessoa → 404.
 |---|---|---|---|---|
 | GET | `/api/v1/cards` | nenhum | 200 `{ "cards": [carta, ...] }` | |
 | GET | `/api/v1/cards/:id` | nenhum | 200 `{ "card": carta }` | 404 |
-| POST | `/api/v1/cards` | `card[name]`, `card[card_type]`, `card[tier]`, `card[attack]`, `card[defense]`, `card[effect_target]`, `card[effect_action]`, `card[effect_value]`, `card[image]` | 201 `{ "card": carta }` | 422 `validation_failed` / `invalid_image` / `parameter_missing` |
+| POST | `/api/v1/cards` | `card[name]`, `card[card_type]`, `card[tier]`, `card[attack]`, `card[defense]`, `card[effect_target]`, `card[effect_action]`, `card[effect_value]`, `card[image]`, `card[image_x]`, `card[image_y]`, `card[image_zoom]` | 201 `{ "card": carta }` | 422 `validation_failed` / `invalid_image` / `parameter_missing` |
 | PATCH | `/api/v1/cards/:id` | os mesmos (só os que mudam) | 200 `{ "card": carta }` | 404, 422 |
 | DELETE | `/api/v1/cards/:id` | nenhum | 204 (sai também dos decks) | 404 |
 | POST | `/api/v1/cards/:id/duplicate` | nenhum | 201 `{ "card": cópia }` (copia a imagem também) | 404, 422 |
 
 - Sem imagem: JSON (`{ "card": { ... } }`). Com imagem: `multipart/form-data` com `card[image]` (mesmo nome de parâmetro da Web).
+- **Parte da imagem a mostrar** (`image_focus`): a imagem original é salva sem mudança; isto diz qual parte mostrar.
+  - `x` / `y`: ponto que fica no centro do enquadramento, em % (canto superior esquerdo da imagem = 0, inferior direito = 100; 0 a 100, padrão 50 / 50). Para enviar: `card[image_x]` / `card[image_y]`.
+  - `zoom`: ampliação (1 a 3, padrão 1). Para enviar: `card[image_zoom]`.
+  - Como desenhar (igual à Web): escale a imagem para cobrir todo o quadro (mantendo a proporção), posicione de modo que o ponto (x%, y%) da imagem fique em (x%, y%) do quadro, e amplie `zoom` vezes em torno desse ponto. Em CSS: `object-fit: cover; object-position: x% y%; transform: scale(zoom); transform-origin: x% y%;`. Os mesmos valores servem para quadros de proporções diferentes.
 - Imagem: **JPEG / PNG / HEIC / WebP, até 5 MB**.
 
 JSON da carta:
@@ -159,6 +163,8 @@ JSON da carta:
   "effect_target": null, "effect_action": null, "effect_value": null,
   "effect_description": null,
   "cost": 3,
+  "cost_resource": "cost",
+  "image_focus": { "x": 50.0, "y": 50.0, "zoom": 1.0 },
   "image_url": "https://arcana.example.jp/rails/active_storage/blobs/redirect/.../dragon.png",
   "created_at": "2026-12-21T10:00:00Z", "updated_at": "2026-12-21T10:00:00Z"
 }
@@ -251,7 +257,7 @@ O servidor verifica, nesta ordem, antes da ação:
 4. É o seu turno? (exceto `cpu_step` e `surrender`) → senão 409 `not_your_turn`
 5. Parâmetros inteiros obrigatórios → se faltar, 422 `parameter_missing`; se não for inteiro, 422 `parameter_invalid`
 
-**Jogadas que não seguem as regras (custo insuficiente, campo cheio, monstro que já atacou etc.) não dão erro: voltam 200.** O model não faz nada ou deixa uma linha de log visível só para você (ex.: 「コストが足りません（必要 3 / 現在 2）」 = "custo insuficiente (precisa 3 / atual 2)"). No iOS, mostre a última linha de `log` que voltar.
+**Jogadas que não seguem as regras (custo insuficiente, campo cheio, monstro que já atacou etc.) não dão erro: voltam 200.** O model não faz nada ou deixa uma linha de log visível só para você (ex.: 「コストが足りません（必要 3 / 現在 2）」 = "custo insuficiente (precisa 3 / atual 2)"; 「マナが足りません（必要 2 / 現在 1）」 = "mana insuficiente (precisa 2 / atual 1)"). No iOS, mostre a última linha de `log` que voltar.
 
 Resposta do `poll`:
 
@@ -283,7 +289,7 @@ Tudo é visto do ponto de vista de quem está olhando. Os lados internos `player
     "name": "あなた",
     "avatar_label": "ma",
     "hp": 1650, "max_hp": 2000,
-    "cost": 5, "max_cost": 10,
+    "cost": 5, "max_cost": 10, "mana": 3, "max_mana": 10,
     "deck_count": 14, "hand_count": 5,
     "hand": [
       { "card": { "id": 21, "name": "スライム", "...": "JSON da carta" }, "playable": true, "action": "play_card" }
@@ -297,7 +303,7 @@ Tudo é visto do ponto de vista de quem está olhando. Os lados internos `player
     "name": "相手プレイヤー",
     "avatar_label": "CPU",
     "hp": 1200, "max_hp": 2000,
-    "cost": 4, "max_cost": 10,
+    "cost": 4, "max_cost": 10, "mana": 6, "max_mana": 10,
     "deck_count": 13, "hand_count": 4,
     "field": [ { "index": 0, "...": "mesmo formato" } ]
   },
@@ -317,7 +323,9 @@ Tudo é visto do ponto de vista de quem está olhando. Os lados internos `player
 | `cpu_turn` | `true` quando é o turno da CPU. Nesse período o iOS chama `cpu_step` |
 | `winner` | Só quando termina: `"me"` ou `"opponent"`. Senão `null` |
 | `me.name` / `opponent.name` | Iguais à tela de batalha da Web. Contra a CPU: 「あなた」 (você) e 「相手プレイヤー」 (jogador adversário); online: 「nome（あなた）」 e o nome do adversário |
-| `hand[].playable` | `true` quando é seu turno, não há magia/ataque pendente e o custo cabe (mesma condição do botão na Web) |
+| `hand[].playable` | `true` quando é seu turno, não há magia/ataque pendente e o custo (para magias, a mana) cabe (mesma condição do botão na Web) |
+| `mana` / `max_mana` | Mana, usada para magias. Começa em 1, +1 a cada turno seu e +1 para quem destruir um monstro (por ataque ou magia). Máximo 10 |
+| `cost_resource` da carta | `"cost"` (monstro: invocar gasta custo) ou `"mana"` (magia: ativar gasta mana). A quantidade é `cost` |
 | `hand[].action` | Endpoint a chamar ao tocar: monstro → `play_card`, magia → `select_spell` |
 | `field[].atk` | ATK atual (`base_atk` + efeitos de magia). `max_hp` é o tier da carta |
 | `field[].attacked` | Se já atacou neste turno |
