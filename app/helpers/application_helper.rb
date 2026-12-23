@@ -16,6 +16,8 @@ module ApplicationHelper
 
   # ヘッダーのナビで今いる場所を判定する
   def nav_section
+    return :admin if controller_path.start_with?("admin/")
+
     case controller_name
     when "home" then :home
     when "lobby", "games" then :battle
