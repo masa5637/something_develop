@@ -1,0 +1,101 @@
+/* 管理画面（/admin）。新デザインの部品（ds-panel / ds-badge / ds-segmented）を使う */
+.admin-head { margin-bottom: 20px; }
+.admin-tabs { max-width: 520px; margin-bottom: 28px; }
+.admin-page .flash { margin-bottom: 24px; }
+.admin-muted { color: var(--text-muted); font-size: 13px; }
+.admin-note { margin: -8px 0 16px; }
+.admin-link { color: var(--gold-light); }
+.admin-link:hover { text-decoration: underline; }
+.admin-back { margin-bottom: 16px; padding-left: 0; }
+.admin-badge--muted { background: var(--surface-2); color: var(--text-muted); }
+.admin-page .ds-badge { white-space: nowrap; }
+.admin-page .section-head { margin-top: 36px; }
+.admin-page .is-ok { color: var(--heal); }
+.admin-page .is-ng { color: var(--attack); }
+
+/* ---- 利用状況 ---- */
+.admin-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+.admin-stat { padding: 20px 24px; display: block; color: inherit; }
+.admin-stat.is-link:hover { border-color: var(--gold); }
+.admin-stat__label { font-size: 13px; color: var(--text-muted); }
+.admin-stat__num { margin-top: 6px; font: 800 34px/1.1 var(--font-num); color: var(--gold-light); }
+.admin-stat__num.is-ok { color: var(--heal); }
+.admin-stat__note { margin-top: 4px; font-size: 12px; color: var(--text-dim, var(--text-muted)); }
+.admin-two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+
+/* ---- 一覧（行） ---- */
+.admin-list { padding: 4px 20px; }
+.admin-list .empty-note { border: 0; padding: 20px 0; }
+.admin-list__row {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 12px 0; border-bottom: 1px solid var(--border-soft); color: inherit;
+}
+.admin-list__row:last-child { border-bottom: 0; }
+a.admin-list__row:hover .admin-list__main { color: var(--gold-light); }
+.admin-list__main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.admin-list__sub { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 13px; white-space: nowrap; }
+
+/* ---- 検索・絞り込み ---- */
+.admin-search { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 20px; }
+.admin-search .ds-input { max-width: 360px; flex: 1 1 220px; }
+.admin-search .admin-select { flex: 0 1 180px; }
+.admin-check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text-muted); cursor: pointer; }
+.admin-filters { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.admin-filter { flex: 0 1 auto; }
+.admin-filter > a { flex: 0 0 auto; padding: 0 16px; white-space: nowrap; }
+
+/* ---- 表 ---- */
+.admin-table-wrap { padding: 0; overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.admin-table th {
+  text-align: left; font: 600 12px var(--font-sans); letter-spacing: .08em; color: var(--text-muted);
+  padding: 14px 16px; border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+.admin-table td { padding: 12px 16px; border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
+.admin-table tr:last-child td { border-bottom: 0; }
+.admin-table td .ds-badge { margin-left: 6px; }
+.admin-table .num { text-align: right; font-family: var(--font-num); }
+.admin-table .actions { text-align: right; white-space: nowrap; }
+
+.admin-pager { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 24px; }
+.admin-pager__info { color: var(--text-muted); font-size: 14px; }
+
+/* ---- ユーザー詳細 ---- */
+.admin-profile { display: flex; align-items: flex-start; gap: 24px; padding: 28px 32px; }
+.admin-profile__avatar { width: 64px; height: 64px; font-size: 26px; flex: none; }
+.admin-profile__main { flex: 1; min-width: 0; }
+.admin-profile__name { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font: 700 24px var(--font-sans); margin-bottom: 4px; }
+.admin-profile__stats { display: flex; gap: 32px; margin-top: 16px; }
+.admin-profile__stats div { display: flex; flex-direction: column-reverse; }
+.admin-profile__stats dt { font-size: 12px; color: var(--text-muted); }
+.admin-profile__stats dd { font: 800 24px var(--font-num); }
+.admin-profile__actions { display: flex; flex-direction: column; gap: 10px; }
+
+/* ---- カード ---- */
+.admin-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px; }
+.admin-card { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.admin-card__meta { width: 100%; text-align: center; min-width: 0; }
+.admin-card__name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-card__owner { font-size: 12px; }
+.admin-card__date { font-size: 11px; }
+.admin-card form { width: 100%; }
+
+@media (max-width: 900px) {
+  .admin-two { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .admin-tabs { max-width: none; }
+  .admin-stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .admin-stat { padding: 14px 16px; }
+  .admin-stat__num { font-size: 26px; }
+  .admin-profile { flex-direction: column; padding: 20px; }
+  .admin-profile__actions { flex-direction: row; flex-wrap: wrap; }
+  .admin-profile__stats { gap: 20px; }
+  .admin-card-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 14px; }
+  .admin-search .ds-input, .admin-search .admin-select { max-width: none; flex-basis: 100%; }
+  .admin-filter { flex: 1 1 100%; }
+  .admin-filter > a { flex: 1 0 auto; padding: 0 8px; }
+  /* 表は横にスクロールさせる（文字を細かく折り返さない） */
+  .admin-table { min-width: 760px; }
+  .admin-table td { white-space: nowrap; }
+}

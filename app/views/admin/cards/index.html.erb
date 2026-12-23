@@ -1,0 +1,24 @@
+<div class="page admin-page">
+  <%= render "admin/nav" %>
+
+  <%= form_with url: admin_cards_path, method: :get, local: true, class: "admin-search" do |f| %>
+    <%= f.search_field :q, value: params[:q], placeholder: "カード名で検索", class: "ds-input", "aria-label": "検索" %>
+    <%= f.select :type, [["すべての種類", ""], ["モンスター", "monster"], ["魔法", "spell"]],
+          { selected: params[:type] }, class: "ds-input admin-select", "aria-label": "種類" %>
+    <label class="admin-check"><%= f.check_box :with_image, { checked: params[:with_image] == "1" }, "1", nil %> 画像ありだけ</label>
+    <%= f.submit "検索", name: nil, class: "ds-btn ds-btn--secondary" %>
+  <% end %>
+
+  <p class="admin-muted admin-note">対戦中のゲームで使われているカードと、CPU のカードは削除できません。</p>
+
+  <% if @cards.empty? %>
+    <p class="empty-note">見つかりませんでした</p>
+  <% else %>
+    <div class="admin-card-grid">
+      <% @cards.each do |c| %>
+        <%= render "admin/cards/item", card: c, show_owner: true %>
+      <% end %>
+    </div>
+  <% end %>
+  <%= admin_pager %>
+</div>

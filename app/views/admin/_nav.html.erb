@@ -1,0 +1,17 @@
+<%# 管理画面の中のタブ %>
+<div class="page-head admin-head">
+  <div>
+    <h1 class="page-title">管理</h1>
+    <p class="page-sub">管理者だけが見られる画面です</p>
+  </div>
+</div>
+<nav class="admin-tabs ds-segmented" aria-label="管理">
+  <% [["利用状況", admin_root_path, "dashboard"],
+      ["ユーザー", admin_users_path, "users"],
+      ["カード", admin_cards_path, "cards"],
+      ["対戦", admin_games_path, "games"]].each do |label, path, name| %>
+    <%= link_to label, path, class: (controller_name == name ? "is-on" : nil),
+          aria: { current: (controller_name == name ? "page" : nil) } %>
+  <% end %>
+</nav>
+<%= render "layouts/flash" %>

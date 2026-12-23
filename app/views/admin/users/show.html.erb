@@ -1,0 +1,77 @@
+<div class="page admin-page">
+  <%= render "admin/nav" %>
+  <%= link_to "‹ ユーザーの一覧", admin_users_path, class: "ds-btn ds-btn--link admin-back" %>
+
+  <section class="ds-panel admin-profile">
+    <span class="app-avatar admin-profile__avatar"><%= (@user.username.presence || @user.email).first %></span>
+    <div class="admin-profile__main">
+      <h2 class="admin-profile__name">
+        <%= admin_user_name(@user) %>
+        <% if @user.admin? %><span class="ds-badge ds-badge--ok">管理者</span><% end %>
+        <% if @user.cpu_bot? %><span class="ds-badge admin-badge--muted">CPU</span><% end %>
+      </h2>
+      <div class="admin-muted"><%= @user.email %>・登録 <%= admin_time(@user.created_at) %></div>
+      <dl class="admin-profile__stats">
+        <div><dt>カード</dt><dd><%= @cards.size %></dd></div>
+        <div><dt>デッキ</dt><dd><%= @decks.size %></dd></div>
+        <div><dt>勝利</dt><dd class="is-ok"><%= @wins %></dd></div>
+        <div><dt>敗北</dt><dd class="is-ng"><%= @losses %></dd></div>
+      </dl>
+    </div>
+    <div class="admin-profile__actions">
+      <% unless @user == current_user || @user.cpu_bot? %>
+        <%= button_to (@user.admin? ? "管理者から外す" : "管理者にする"), toggle_admin_admin_user_path(@user),
+              method: :patch, class: "ds-btn ds-btn--secondary ds-btn--sm",
+              form: { onsubmit: "return confirm('#{j(@user.admin? ? "#{@user.email} を管理者から外しますか？" : "#{@user.email} を管理者にしますか？")}');" } %>
+        <%= button_to "アカウントを削除", admin_user_path(@user), method: :delete,
+              class: "ds-btn ds-btn--danger ds-btn--sm",
+              form: { onsubmit: "return confirm('#{j "#{@user.email} を削除しますか？カード・デッキ・対戦もすべて消え、元に戻せません。"}');" } %>
+      <% end %>
+    </div>
+  </section>
+
+  <h2 class="section-head ds-heading">デッキ</h2>
+  <div class="ds-panel admin-list">
+    <% if @decks.empty? %><p class="empty-note">デッキはありません</p><% end %>
+    <% @decks.each do |d| %>
+      <div class="admin-list__row">
+        <span class="admin-list__main"><%= d.name.presence || "名称未設定" %></span>
+        <span class="admin-list__sub">
+          <%= d.total_count %> / <%= Deck::MAX_CARDS %>枚
+          <span class="ds-badge <%= d.valid_for_battle? ? 'ds-badge--ok' : 'ds-badge--ng' %>"><%= d.valid_for_battle? ? "バトル可" : "条件未達" %></span>
+        </span>
+      </div>
+    <% end %>
+  </div>
+
+  <h2 class="section-head ds-heading">カード</h2>
+  <% if @cards.empty? %>
+    <p class="empty-note">カードはありません</p>
+  <% else %>
+    <div class="admin-card-grid">
+      <% @cards.each do |c| %>
+        <%= render "admin/cards/item", card: c, show_owner: false %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <h2 class="section-head ds-heading">最近の対戦（20件まで）</h2>
+  <div class="ds-panel admin-list">
+    <% if @games.empty? %><p class="empty-note">対戦はありません</p><% end %>
+    <% @games.each do |g| %>
+      <% side = g.side_for(@user) %>
+      <div class="admin-list__row">
+        <span class="admin-list__main">
+          <%= admin_game_status(g) %>
+          <% if g.finished? %>
+            <span class="ds-badge <%= g.winner == side ? 'ds-badge--ok' : 'ds-badge--ng' %>"><%= g.winner == side ? "勝利" : "敗北" %></span>
+          <% end %>
+          <%= admin_game_label(g) %>
+          <% foe = side == "player" ? g.guest : g.user %>
+          <% if g.online? && foe %> vs <%= link_to admin_user_name(foe), admin_user_path(foe), class: "admin-link" %><% end %>
+        </span>
+        <span class="admin-list__sub"><%= admin_time(g.created_at) %></span>
+      </div>
+    <% end %>
+  </div>
+</div>

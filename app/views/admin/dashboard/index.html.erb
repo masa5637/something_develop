@@ -1,0 +1,74 @@
+<div class="page admin-page">
+  <%= render "admin/nav" %>
+
+  <section class="admin-stats">
+    <% [["ユーザー", :users, "CPU を除く"], ["今週の新規登録", :new_users_week, "7日以内"],
+        ["カード", :cards, nil], ["デッキ", :decks, nil],
+        ["CPU対戦", :games_cpu, "これまでの合計"], ["オンライン対戦", :games_online, "これまでの合計"],
+        ["24時間の対戦", :games_today, "CPU とオンライン"]].each do |label, key, note| %>
+      <div class="ds-panel admin-stat">
+        <div class="admin-stat__label"><%= label %></div>
+        <div class="admin-stat__num"><%= number_with_delimiter(@stats[key]) %></div>
+        <% if note %><div class="admin-stat__note"><%= note %></div><% end %>
+      </div>
+    <% end %>
+  </section>
+
+  <h2 class="section-head ds-heading">今の様子</h2>
+  <section class="admin-stats admin-stats--live">
+    <%= link_to admin_games_path(status: "in_progress"), class: "ds-panel admin-stat is-link" do %>
+      <div class="admin-stat__label">対戦中</div>
+      <div class="admin-stat__num is-ok"><%= @stats[:in_progress] %></div>
+    <% end %>
+    <%= link_to admin_games_path(status: "waiting"), class: "ds-panel admin-stat is-link" do %>
+      <div class="admin-stat__label">ルームコードの部屋（相手待ち）</div>
+      <div class="admin-stat__num"><%= @stats[:waiting_rooms] %></div>
+    <% end %>
+    <div class="ds-panel admin-stat">
+      <div class="admin-stat__label">ランダムマッチで相手を探している人</div>
+      <div class="admin-stat__num"><%= @stats[:matchmaking] %></div>
+      <div class="admin-stat__note">画面を開いている人だけ</div>
+    </div>
+  </section>
+
+  <div class="admin-two">
+    <section>
+      <div class="section-head">
+        <h2 class="ds-heading">最近登録したユーザー</h2>
+        <%= link_to "すべて見る ›", admin_users_path, class: "ds-btn ds-btn--link" %>
+      </div>
+      <div class="ds-panel admin-list">
+        <% if @recent_users.empty? %>
+          <p class="empty-note">まだいません</p>
+        <% end %>
+        <% @recent_users.each do |u| %>
+          <%= link_to admin_user_path(u), class: "admin-list__row" do %>
+            <span class="admin-list__main"><%= admin_user_name(u) %></span>
+            <span class="admin-list__sub"><%= admin_time(u.created_at) %></span>
+          <% end %>
+        <% end %>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2 class="ds-heading">最近の対戦</h2>
+        <%= link_to "すべて見る ›", admin_games_path, class: "ds-btn ds-btn--link" %>
+      </div>
+      <div class="ds-panel admin-list">
+        <% if @recent_games.empty? %>
+          <p class="empty-note">まだありません</p>
+        <% end %>
+        <% @recent_games.each do |g| %>
+          <div class="admin-list__row">
+            <span class="admin-list__main">
+              <%= admin_game_status(g) %>
+              <%= admin_game_label(g) %>・<%= admin_user_name(g.user) %><% if g.guest %> vs <%= admin_user_name(g.guest) %><% end %>
+            </span>
+            <span class="admin-list__sub"><%= admin_time(g.created_at) %></span>
+          </div>
+        <% end %>
+      </div>
+    </section>
+  </div>
+</div>

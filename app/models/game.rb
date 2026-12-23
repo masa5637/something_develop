@@ -173,6 +173,19 @@ class Game < ApplicationRecord
   end
   private_class_method :find_or_start_match
 
+  # 進行中の対戦の手札・山札・場にこのカードがあるか（あるカードを消すと、その対戦で Card.find が失敗する）
+  def self.in_progress_using_card?(card_id)
+    where(status: "in_progress").find_each.any? { |g| g.uses_card?(card_id) }
+  end
+
+  def uses_card?(card_id)
+    SIDES.any? do |side|
+      state["#{side}_hand"].to_a.include?(card_id) ||
+        state["#{side}_deck"].to_a.include?(card_id) ||
+        state["#{side}_field"].to_a.any? { |f| f["card_id"] == card_id }
+    end || state["pending_spell_id"] == card_id
+  end
+
   def matchmaking?
     waiting? && state["matchmaking"] == true
   end
