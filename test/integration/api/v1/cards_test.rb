@@ -1,6 +1,8 @@
 require "test_helper"
 
 class Api::V1::CardsTest < ActionDispatch::IntegrationTest
+  include ModerationHelper
+
   setup do
     @user = users(:one)
     @headers = auth_headers(@user)
@@ -102,5 +104,16 @@ class Api::V1::CardsTest < ActionDispatch::IntegrationTest
     assert_equal card.name, json.dig("card", "name")
     assert json.dig("card", "image_url").present?
     assert_not_equal card.id, json.dig("card", "id")
+  end
+
+  test "AI が不適切と判定した画像は 422 validation_failed" do
+    with_moderation(FakeModerationClient.rejecting) do
+      assert_no_difference -> { Card.count } do
+        post "/api/v1/cards", params: { card: { name: "x", card_type: "monster", tier: 100, attack: 60, defense: 40,
+                                                image: fixture_file_upload("card.png", "image/png") } }, headers: @headers
+      end
+      assert_error 422, "validation_failed"
+      assert json.dig("error", "details", "fields", "image").present?
+    end
   end
 end

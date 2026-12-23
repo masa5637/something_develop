@@ -55,6 +55,7 @@ Todos os erros têm este formato:
 | 409 | `game_not_in_progress` | Ação numa partida que não está em andamento (em espera ou terminada) |
 | 409 | `not_your_turn` | Ação fora do seu turno |
 | 422 | `validation_failed` | Erro de validação do model. `details.messages` (lista em japonês) e `details.fields` (por campo) |
+| 422 | `validation_failed` (`fields.image`) | A imagem da carta foi considerada imprópria pela verificação com IA. A mensagem (em japonês) diz "a imagem pode ter conteúdo impróprio e não pode ser usada; escolha outra imagem" |
 | 422 | `parameter_missing` | Falta um parâmetro obrigatório. `details.param` |
 | 422 | `parameter_invalid` | Um parâmetro inteiro não é inteiro. `details.param` |
 | 422 | `invalid_image` | Imagem que não é JPEG / PNG / HEIC / WebP, ou maior que 5 MB |

@@ -54,6 +54,7 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
 | 409 | `game_not_in_progress` | 対戦中ではない（待機中・終了済み）のに操作した |
 | 409 | `not_your_turn` | 自分の手番ではないのに操作した |
 | 422 | `validation_failed` | モデルのバリデーションエラー。`details.messages`（日本語の配列）、`details.fields`（項目ごと） |
+| 422 | `validation_failed`（`fields.image`） | カード画像が AI 判定で不適切とされた。メッセージ例「画像に不適切な内容が含まれている可能性があるため使えません。別の画像を選んでください」 |
 | 422 | `parameter_missing` | 必須パラメータがない。`details.param` |
 | 422 | `parameter_invalid` | 整数のパラメータが整数ではない。`details.param` |
 | 422 | `invalid_image` | 画像が JPEG / PNG / HEIC / WebP 以外、または 5MB 超 |
