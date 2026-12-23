@@ -11,6 +11,11 @@ class Game < ApplicationRecord
   START_COST = 3          # 開始時のコスト
   COST_REFUND_RATE = 0.5  # 破壊されたモンスターのコストの何割を持ち主に返すか（1.0で全額）
 
+  # ---- マナ設定（魔法カードはコストではなくマナで発動する） ----
+  START_MANA = 1          # 開始時のマナ
+  MAX_MANA = 10           # マナの上限
+  MANA_PER_KILL = 1       # モンスターを1体倒すごとに倒した側が得るマナ
+
   # "player" = ホスト側 / "cpu" = CPU（CPU戦）またはゲスト（オンライン対戦）
   SIDES = %w[player cpu].freeze
 
@@ -76,6 +81,8 @@ class Game < ApplicationRecord
       "cpu_hp" => CPU_START_HP,
       "player_cost" => START_COST,
       "cpu_cost" => START_COST,
+      "player_mana" => START_MANA,
+      "cpu_mana" => START_MANA,
       "player_deck" => player_ids,
       "cpu_deck" => cpu_ids,
       "player_hand" => player_hand,
@@ -297,8 +304,14 @@ class Game < ApplicationRecord
     Card.where(id: state["#{side}_hand"])
   end
 
+  # マナのキーがない古い対戦は開始時の値として扱う
+  def mana_of(side)
+    state.fetch("#{side}_mana", START_MANA).to_i
+  end
+
+  # モンスターはコスト、魔法はマナで払う
   def can_afford?(side, card)
-    card.cost <= cost_of(side)
+    card.spell? ? card.cost <= mana_of(side) : card.cost <= cost_of(side)
   end
 
   def field_monsters(side)
@@ -429,6 +442,7 @@ class Game < ApplicationRecord
         add_log("#{target_card.name}は破壊された！")
         state["#{foe}_field"].delete_at(target_index)
         refund_cost(foe, target_card)
+        gain_mana_for_kill(side)
         survived_index = nil
       end
 
@@ -483,7 +497,7 @@ class Game < ApplicationRecord
     return unless card.spell?
 
     unless can_afford?(side, card)
-      add_log("コストが足りません（必要 #{card.cost} / 現在 #{cost_of(side)}）", nil, only: side)
+      add_log("マナが足りません（必要 #{card.cost} / 現在 #{mana_of(side)}）", nil, only: side)
       save!
       return
     end
@@ -556,6 +570,7 @@ class Game < ApplicationRecord
     return if state["turn_count"] == 1
 
     gain_cost(side)
+    gain_mana(side)
     draw_card(side)
   end
 
@@ -615,6 +630,7 @@ class Game < ApplicationRecord
         add_log("#{target_card.name}は破壊された！")
         state["player_field"].shift
         refund_cost("player", target_card)
+        gain_mana_for_kill("cpu")
         target_index = nil
       end
       state["last_event"] = { "type" => "attack", "side" => "cpu", "index" => index, "target" => target_index }
@@ -649,6 +665,20 @@ class Game < ApplicationRecord
     state[key] = [state[key].to_i + 1, Card::MAX_COST].min
   end
 
+  # ---- マナ処理 ----
+
+  def gain_mana(side, amount = 1)
+    state["#{side}_mana"] = [mana_of(side) + amount, MAX_MANA].min
+  end
+
+  # モンスターを倒した側のマナを増やす（攻撃でも魔法でも）
+  def gain_mana_for_kill(side)
+    before = mana_of(side)
+    gain_mana(side, MANA_PER_KILL)
+    gained = mana_of(side) - before
+    add_log("{a}のマナが#{gained}増えた", side) if gained.positive?
+  end
+
   # 破壊されたモンスターのコストを持ち主に返す
   def refund_cost(side, card)
     amount = (card.cost * COST_REFUND_RATE).floor
@@ -662,9 +692,9 @@ class Game < ApplicationRecord
   # ---- 魔法の効果 ----
 
   def cast_spell(side, card, target_index = nil)
-    state["#{side}_cost"] = cost_of(side) - card.cost
+    state["#{side}_mana"] = mana_of(side) - card.cost
     state["last_event"] = nil
-    add_log("{a}が#{card.name}を発動した！（コスト#{card.cost}）", side)
+    add_log("{a}が#{card.name}を発動した！（マナ#{card.cost}）", side)
     apply_spell(card, attacker: side, target_index: target_index)
 
     state["#{side}_hand"].delete(card.id)
@@ -680,12 +710,12 @@ class Game < ApplicationRecord
 
     case card.effect_target
     when "enemy_monster"
-      apply_to_monster(card, "#{foe}_field", target_index, value)
+      apply_to_monster(card, "#{foe}_field", target_index, value, caster: own)
     when "self_monster"
-      apply_to_monster(card, "#{own}_field", target_index, value)
+      apply_to_monster(card, "#{own}_field", target_index, value, caster: own)
     when "enemy_all_monster"
       (state["#{foe}_field"].size - 1).downto(0) do |i|
-        apply_to_monster(card, "#{foe}_field", i, value)
+        apply_to_monster(card, "#{foe}_field", i, value, caster: own)
       end
     when "enemy_player"
       apply_to_player(card, foe, value)
@@ -694,7 +724,7 @@ class Game < ApplicationRecord
     end
   end
 
-  def apply_to_monster(card, field, index, value)
+  def apply_to_monster(card, field, index, value, caster:)
     return if index.nil?
     target = state[field][index]
     return if target.nil?
@@ -707,6 +737,7 @@ class Game < ApplicationRecord
       state[field].delete_at(index)
       add_log("#{target_card.name}は破壊された！")
       refund_cost(owner, target_card)
+      gain_mana_for_kill(caster) unless owner == caster
     when "damage"
       target["current_hp"] -= value
       add_log("#{target_card.name}に#{value}ダメージ！")
@@ -714,6 +745,7 @@ class Game < ApplicationRecord
         state[field].delete_at(index)
         add_log("#{target_card.name}は破壊された！")
         refund_cost(owner, target_card)
+        gain_mana_for_kill(caster) unless owner == caster
       end
     when "heal"
       target["current_hp"] = [target["current_hp"] + value, target_card.tier].min

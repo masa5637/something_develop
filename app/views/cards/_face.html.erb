@@ -2,7 +2,7 @@
     使い方: render "cards/face", card: card, size: "md"（sm / md / lg） %>
 <div class="ds-card card-face card-face--<%= local_assigns[:size] || 'md' %> <%= 'ds-card--spell' if card.spell? %>">
   <div class="card-face__top">
-    <span class="ds-card__cost" title="コスト"><%= card.cost %></span>
+    <span class="ds-card__cost <%= 'ds-card__cost--mana' if card.spell? %>" title="<%= card.spell? ? 'マナ' : 'コスト' %>"><%= card.cost %></span>
     <span class="card-face__kind"><%= card.monster? ? "#{card.tier}族" : "魔法" %></span>
   </div>
   <div class="ds-card__art">

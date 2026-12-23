@@ -28,7 +28,7 @@
       </fieldset>
       <fieldset>
         <legend class="ds-label">並び替え</legend>
-        <% [["created", "作成順"], ["cost", "コストが低い順"], ["newest", "作成日が新しい順"]].each_with_index do |(v, label), i| %>
+        <% [["created", "作成順"], ["cost", "コスト・マナが低い順"], ["newest", "作成日が新しい順"]].each_with_index do |(v, label), i| %>
           <label class="check"><input type="radio" name="sort" value="<%= v %>" <%= 'checked' if i.zero? %>><span><%= label %></span></label>
         <% end %>
       </fieldset>

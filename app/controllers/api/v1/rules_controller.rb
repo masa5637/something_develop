@@ -30,7 +30,10 @@ module Api
             hand_size: Game::HAND_SIZE,
             field_limit: Game::FIELD_LIMIT,
             start_cost: Game::START_COST,
-            cost_refund_rate: Game::COST_REFUND_RATE
+            cost_refund_rate: Game::COST_REFUND_RATE,
+            start_mana: Game::START_MANA,
+            max_mana: Game::MAX_MANA,
+            mana_per_kill: Game::MANA_PER_KILL
           },
           difficulties: Game::DIFFICULTIES.map { |key, label| { key: key, label: label } }
         }

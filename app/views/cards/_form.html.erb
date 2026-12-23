@@ -124,7 +124,7 @@
 
       <div class="cost-preview">
         <span><span class="cost-preview__label" id="cost-label">召喚コスト</span> <span class="cost-preview__detail" id="cost-detail"></span></span>
-        <span>コスト: <strong id="cost-preview">-</strong> / <%= Card::MAX_COST %></span>
+        <span><span id="cost-unit">コスト</span>: <strong id="cost-preview">-</strong> / <span id="cost-max"><%= Card::MAX_COST %></span></span>
       </div>
 
       <div class="card-form__actions">
@@ -211,7 +211,11 @@ function updateCostPreview() {
     detail = '対象 ' + t + ' ＋ 効果 ' + a;
   }
   document.getElementById('cost-preview').textContent = cost;
-  document.getElementById('cost-label').textContent = cardType() === 'monster' ? '召喚コスト' : '発動コスト';
+  var isMonster = cardType() === 'monster';
+  document.getElementById('cost-label').textContent = isMonster ? '召喚コスト' : '発動マナ';
+  document.getElementById('cost-unit').textContent = isMonster ? 'コスト' : 'マナ';
+  document.getElementById('cost-max').textContent = isMonster ? <%= Card::MAX_COST %> : <%= Game::MAX_MANA %>;
+  document.getElementById('pv-cost').classList.toggle('card-preview__cost--mana', !isMonster);
   document.getElementById('cost-detail').textContent = detail;
   updatePreview();
 }

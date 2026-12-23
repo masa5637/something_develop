@@ -59,6 +59,7 @@
           </div>
         </div>
         <%= render "games/cost", cost: @game.cost_of(foe) %>
+        <%= render "games/mana", mana: @game.mana_of(foe) %>
         <%= render "games/deck_counts", game: @game, side: foe %>
       </div>
 
@@ -88,6 +89,7 @@
           </div>
         </div>
         <%= render "games/cost", cost: @game.cost_of(me) %>
+        <%= render "games/mana", mana: @game.mana_of(me) %>
         <%= render "games/deck_counts", game: @game, side: me %>
       </div>
     </aside>
@@ -187,7 +189,7 @@
 
       <%# ---- 手札 ---- %>
       <div class="hand-area">
-        <div class="hand-label">あなたの手札<span class="hand-label__cost">コスト <%= @game.cost_of(me) %></span></div>
+        <div class="hand-label">あなたの手札<span class="hand-label__cost">コスト <%= @game.cost_of(me) %></span><span class="hand-label__mana">マナ <%= @game.mana_of(me) %></span></div>
         <div class="hand-row">
           <% hand = @game.hand_cards(me) %>
           <% hand.each do |card| %>
