@@ -36,9 +36,16 @@ struct Card: Codable, Identifiable, Equatable, Hashable, Sendable {
     var effectDescription: String?
     var cost: Int
     var imageUrl: String?
+    /// "cost" (monstro: invocar gasta custo) ou "mana" (magia: ativar gasta mana).
+    var costResource: String? = nil
+    /// Parte da imagem que aparece no quadro da carta.
+    var imageFocus: ImageFocus? = nil
 
     var isMonster: Bool { cardType == .monster }
     var isSpell: Bool { cardType == .spell }
+    /// Magia paga com mana; monstro paga com custo.
+    var paysWithMana: Bool { costResource.map { $0 == "mana" } ?? isSpell }
+    var focus: ImageFocus { imageFocus ?? .center }
 
     /// Runa mostrada na arte quando não há imagem: o primeiro kanji do nome.
     var rune: String {
@@ -53,6 +60,17 @@ struct Card: Codable, Identifiable, Equatable, Hashable, Sendable {
     var imageURL: URL? { imageUrl.flatMap(URL.init(string:)) }
 }
 
+/// Parte da imagem a mostrar (image_focus): x / y em % (0 a 100) ficam no centro
+/// do quadro, zoom de 1 a 3. Mesma regra da Web (object-position + scale).
+struct ImageFocus: Codable, Equatable, Hashable, Sendable {
+    var x: Double = 50
+    var y: Double = 50
+    var zoom: Double = 1
+
+    static let center = ImageFocus()
+    static let maxZoom = 3.0
+}
+
 /// Dados para criar ou editar uma carta (mesmos parâmetros do card_params do Rails).
 struct CardInput: Codable, Sendable, Equatable {
     var name = ""
@@ -63,6 +81,14 @@ struct CardInput: Codable, Sendable, Equatable {
     var effectTarget: String? = "enemy_monster"
     var effectAction: String? = "damage"
     var effectValue: Int? = 100
+    var imageX: Double = 50
+    var imageY: Double = 50
+    var imageZoom: Double = 1
+
+    var focus: ImageFocus {
+        get { ImageFocus(x: imageX, y: imageY, zoom: imageZoom) }
+        set { imageX = newValue.x; imageY = newValue.y; imageZoom = newValue.zoom }
+    }
 
     init() {}
 
@@ -75,6 +101,7 @@ struct CardInput: Codable, Sendable, Equatable {
         effectTarget = card.effectTarget
         effectAction = card.effectAction
         effectValue = card.effectValue
+        focus = card.focus
     }
 
     /// Envia só os campos do tipo escolhido.
@@ -130,6 +157,9 @@ struct Rules: Codable, Sendable {
         let fieldLimit: Int
         let startCost: Int
         let costRefundRate: Double
+        var startMana: Int? = nil
+        var maxMana: Int? = nil
+        var manaPerKill: Int? = nil
     }
     struct Difficulty: Codable, Sendable, Hashable {
         let key: String
@@ -209,6 +239,9 @@ struct PlayerState: Codable, Sendable, Equatable {
     let maxHp: Int
     let cost: Int
     let maxCost: Int
+    /// Mana, usada para magias (servidores antigos não mandam).
+    var mana: Int? = nil
+    var maxMana: Int? = nil
     let deckCount: Int
     let handCount: Int
     var hand: [HandEntry]?

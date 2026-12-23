@@ -129,7 +129,8 @@ final class MockServer: ArcanaAPI {
             singleTargetEffects: ["enemy_monster", "self_monster"]
         ),
         deck: .init(maxCards: 25, minMonster: 5, minSpell: 5, maxTier300: 2),
-        game: .init(playerStartHp: 2000, cpuStartHp: 2000, handSize: 5, fieldLimit: 5, startCost: 3, costRefundRate: 0.5),
+        game: .init(playerStartHp: 2000, cpuStartHp: 2000, handSize: 5, fieldLimit: 5, startCost: 3, costRefundRate: 0.5,
+                     startMana: 1, maxMana: 10, manaPerKill: 1),
         difficulties: [.init(key: "easy", label: "弱"), .init(key: "mid", label: "中"), .init(key: "hard", label: "強")]
     )
 
@@ -141,6 +142,7 @@ final class MockServer: ArcanaAPI {
         let uid = try currentUserId()
         guard cardOwner[id] == uid, var card = cardsById[id] else { throw fail(404, "not_found", "見つかりません") }
         card.imageUrl = images[id]?.absoluteString
+        card.costResource = card.isMonster ? "cost" : "mana"
         return card
     }
 
@@ -180,6 +182,10 @@ final class MockServer: ArcanaAPI {
             card.effectDescription = rules.describe(target: input.effectTarget, action: input.effectAction, value: value)
             card.cost = rules.spellCost(target: input.effectTarget, action: input.effectAction)
         }
+        let f = input.focus
+        if !(0...100).contains(f.x) || !(0...100).contains(f.y) { messages.append("画像の位置は0から100の間で指定してください") }
+        if !(1...ImageFocus.maxZoom).contains(f.zoom) { messages.append("画像の拡大率は1から3の間で指定してください") }
+        card.imageFocus = f
         if !messages.isEmpty { throw fail(422, "validation_failed", messages.joined(separator: "\n")) }
         return card
     }
@@ -197,7 +203,8 @@ final class MockServer: ArcanaAPI {
         let template = try validate(input)
         let card = Card(id: newId(), name: template.name, cardType: template.cardType, tier: template.tier, attack: template.attack,
                         defense: template.defense, effectTarget: template.effectTarget, effectAction: template.effectAction,
-                        effectValue: template.effectValue, effectDescription: template.effectDescription, cost: template.cost)
+                        effectValue: template.effectValue, effectDescription: template.effectDescription, cost: template.cost,
+                        imageFocus: template.imageFocus)
         cardsById[card.id] = card
         cardOwner[card.id] = uid
         storeImage(image, for: card.id)
@@ -210,7 +217,8 @@ final class MockServer: ArcanaAPI {
         let template = try validate(input)
         let card = Card(id: id, name: template.name, cardType: template.cardType, tier: template.tier, attack: template.attack,
                         defense: template.defense, effectTarget: template.effectTarget, effectAction: template.effectAction,
-                        effectValue: template.effectValue, effectDescription: template.effectDescription, cost: template.cost)
+                        effectValue: template.effectValue, effectDescription: template.effectDescription, cost: template.cost,
+                        imageFocus: template.imageFocus)
         cardsById[id] = card
         storeImage(image, for: id)
         return try ownedCard(id)
@@ -231,7 +239,8 @@ final class MockServer: ArcanaAPI {
         var copy = source
         copy = Card(id: newId(), name: source.name, cardType: source.cardType, tier: source.tier, attack: source.attack,
                     defense: source.defense, effectTarget: source.effectTarget, effectAction: source.effectAction,
-                    effectValue: source.effectValue, effectDescription: source.effectDescription, cost: source.cost)
+                    effectValue: source.effectValue, effectDescription: source.effectDescription, cost: source.cost,
+                    imageFocus: source.imageFocus)
         cardsById[copy.id] = copy
         cardOwner[copy.id] = uid
         images[copy.id] = images[id]
@@ -250,6 +259,7 @@ final class MockServer: ArcanaAPI {
         let cards = deck.cardIds.compactMap { id -> Card? in
             guard var c = cardsById[id] else { return nil }
             c.imageUrl = images[id]?.absoluteString
+            c.costResource = c.isMonster ? "cost" : "mana"
             return c
         }
         let monsters = cards.filter(\.isMonster).count

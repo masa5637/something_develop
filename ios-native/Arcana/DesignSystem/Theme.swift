@@ -36,6 +36,8 @@ enum Theme {
     static let artBgSpell = Color(hex: 0x2C1D48)
     static let costBg = Color(hex: 0x22344F)
     static let costBorder = Color(hex: 0x8FBCEB)
+    /// Quadro do número das magias (mana).
+    static let manaBg = Color(hex: 0x3A2560)
     static let statsBg = Color(hex: 0x0E0C15)
 
     /// Fundo da tela: só um degradê vertical bem fraco (regra: nada de brilho em fundos).

@@ -128,8 +128,9 @@ struct CardDetailView: View {
                 Text("\(card.cost)")
                     .font(ArcanaFont.number(20, weight: .heavy)).foregroundStyle(.white)
                     .frame(width: 40, height: 40)
-                    .background(Theme.defense, in: Circle())
-                    .overlay(Circle().strokeBorder(Color(hex: 0xE5F0FF), lineWidth: 1.5))
+                    .background(card.paysWithMana ? Theme.manaBg : Theme.defense, in: Circle())
+                    .overlay(Circle().strokeBorder(card.paysWithMana ? Theme.arcaneLight : Color(hex: 0xE5F0FF), lineWidth: 1.5))
+                    .accessibilityLabel(card.paysWithMana ? "マナ \(card.cost)" : "コスト \(card.cost)")
                 Spacer()
                 Text(card.isMonster ? "モンスター・\(card.tier ?? 0)族" : "魔法")
                     .font(ArcanaFont.sans(14, weight: .semibold))
@@ -203,6 +204,8 @@ struct CardEditorView: View {
     @State private var input = CardInput()
     @State private var photo: PhotosPickerItem?
     @State private var imageData: Data?
+    /// Imagem mostrada no ajuste de enquadramento (a nova escolhida ou a já salva).
+    @State private var previewImage: UIImage?
     @State private var error: String?
     @State private var busy = false
 
@@ -232,8 +235,8 @@ struct CardEditorView: View {
                 HStack(alignment: .center, spacing: 14) {
                     PhotosPicker(selection: $photo, matching: .images) {
                         ZStack {
-                            if let imageData, let ui = UIImage(data: imageData) {
-                                Image(uiImage: ui).resizable().scaledToFill()
+                            if let ui = previewImage {
+                                FocusedImage(image: Image(uiImage: ui), focus: input.focus)
                             } else {
                                 VStack(spacing: 2) {
                                     Text("＋").font(ArcanaFont.sans(26)).foregroundStyle(Theme.gold)
@@ -250,6 +253,10 @@ struct CardEditorView: View {
                     ArcanaTextField(label: "カード名", text: $input.name, placeholder: input.cardType == .monster ? "蒼焔のドラゴン" : "雷刃の呪文")
                 }
 
+                if let previewImage {
+                    ImageFocusEditor(image: previewImage, focus: $input.focus, spell: input.cardType == .spell)
+                }
+
                 if input.cardType == .monster { monsterFields } else { spellFields }
 
                 HStack {
@@ -259,7 +266,7 @@ struct CardEditorView: View {
                         .font(ArcanaFont.sans(14, weight: .semibold))
                         .foregroundStyle(input.cardType == .monster ? (statsOK ? Theme.heal : Theme.attack) : Theme.text)
                     Spacer()
-                    Text("\(input.cardType == .monster ? "召喚" : "発動")コスト \(cost)")
+                    Text(input.cardType == .monster ? "召喚コスト \(cost)" : "発動マナ \(cost)")
                         .font(ArcanaFont.sans(14, weight: .semibold)).foregroundStyle(Theme.gold)
                 }
                 .padding(14)
@@ -288,8 +295,16 @@ struct CardEditorView: View {
                 if let data = try? await item?.loadTransferable(type: Data.self),
                    let ui = UIImage(data: data) {
                     imageData = ui.jpegData(compressionQuality: 0.8)
+                    previewImage = ui
+                    input.focus = .center // imagem nova começa no centro, sem zoom (igual à Web)
                 }
             }
+        }
+        .task {
+            // Carta já salva com imagem: carrega para poder ajustar o enquadramento.
+            guard previewImage == nil, let url = existing?.imageURL,
+                  let (data, _) = try? await URLSession.shared.data(from: url) else { return }
+            previewImage = UIImage(data: data)
         }
     }
 
@@ -433,5 +448,69 @@ struct FlowLayout: Layout {
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
+    }
+}
+
+
+/// Ajuste da parte da imagem que aparece na carta (image_focus): arrastar move
+/// o ponto central e o controle muda o zoom. Mesma conta do formulário da Web.
+struct ImageFocusEditor: View {
+    let image: UIImage
+    @Binding var focus: ImageFocus
+    var spell = false
+
+    @State private var dragStart: ImageFocus?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("絵をドラッグすると、映す位置を動かせます")
+                .font(ArcanaFont.sans(12)).foregroundStyle(Theme.muted)
+            GeometryReader { box in
+                FocusedImage(image: Image(uiImage: image), focus: focus)
+                    .contentShape(Rectangle())
+                    .gesture(drag(in: box.size))
+            }
+            .aspectRatio(88.0 / 66.0, contentMode: .fit)
+            .frame(maxWidth: 240)
+            .background(spell ? Theme.artBgSpell : Theme.artBg)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder((spell ? Theme.arcane : Theme.gold).opacity(0.5), lineWidth: 1))
+            .frame(maxWidth: .infinity)
+            .accessibilityLabel("カード画像のプレビュー")
+
+            HStack(spacing: 10) {
+                Text("拡大").font(ArcanaFont.sans(13, weight: .semibold)).foregroundStyle(Theme.text)
+                Slider(value: $focus.zoom, in: 1...ImageFocus.maxZoom, step: 0.05)
+                    .tint(spell ? Theme.arcane : Theme.gold)
+                    .accessibilityLabel("画像の拡大")
+                Text(String(format: "%.1f倍", focus.zoom))
+                    .font(ArcanaFont.number(13, weight: .semibold)).foregroundStyle(Theme.muted)
+                    .frame(width: 44, alignment: .trailing)
+            }
+            Button("位置と拡大をリセット") { focus = .center }
+                .font(ArcanaFont.sans(13, weight: .semibold))
+                .foregroundStyle(Theme.gold)
+                .disabled(focus == .center)
+        }
+        .padding(14)
+        .background(Theme.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func drag(in box: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 1)
+            .onChanged { value in
+                let start = dragStart ?? focus
+                if dragStart == nil { dragStart = focus }
+                let ratio = image.size.width / max(image.size.height, 1)
+                // Tamanho do desenho cobrindo o quadro (com zoom): quanto % cada ponto move.
+                let w = max(box.width, box.height * ratio) * start.zoom
+                let h = max(box.height, box.width / ratio) * start.zoom
+                let rx = max(w - box.width, box.width * 0.25)
+                let ry = max(h - box.height, box.height * 0.25)
+                // Arrastar o desenho para a direita = mostrar a esquerda = ponto vai para a esquerda.
+                focus.x = min(max(start.x - value.translation.width / rx * 100, 0), 100)
+                focus.y = min(max(start.y - value.translation.height / ry * 100, 0), 100)
+            }
+            .onEnded { _ in dragStart = nil }
     }
 }

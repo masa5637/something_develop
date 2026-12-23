@@ -232,8 +232,8 @@ private struct BattleBoard: View {
                 Task { await vm.playSelected() }
             } label: {
                 Text(entry.playable
-                     ? (entry.card.isMonster ? "タップで召喚（コスト\(entry.card.cost)）" : "タップで発動（コスト\(entry.card.cost)）")
-                     : "コストが足りません（必要 \(entry.card.cost)）")
+                     ? (entry.card.isMonster ? "タップで召喚（コスト\(entry.card.cost)）" : "タップで発動（マナ\(entry.card.cost)）")
+                     : (entry.card.paysWithMana ? "マナが足りません（必要 \(entry.card.cost)）" : "コストが足りません（必要 \(entry.card.cost)）"))
                     .font(ArcanaFont.sans(13, weight: .semibold))
                     .foregroundStyle(entry.playable ? Theme.onGold : Theme.muted)
                     .padding(.horizontal, 12)
@@ -319,11 +319,23 @@ private struct PlayerPanel: View {
                         .lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .padding(.top, 7)
+                if let mana = player.mana {
+                    let maxMana = player.maxMana ?? 10
+                    HStack(spacing: 6) {
+                        ManaPips(mana: mana, max: maxMana)
+                        Spacer()
+                        Text("マナ \(mana) / \(maxMana)")
+                            .font(ArcanaFont.sans(11)).foregroundStyle(Theme.arcaneLight)
+                            .contentTransition(.numericText())
+                    }
+                    .padding(.top, 4)
+                    .animation(.easeOut(duration: 0.3), value: mana)
+                }
             }
         }
-        .frame(height: 54, alignment: .top)
+        .frame(height: player.mana == nil ? 54 : 70, alignment: .top)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(player.name)、HP \(player.hp)、コスト \(player.cost)、山札 \(player.deckCount)、手札 \(player.handCount)")
+        .accessibilityLabel("\(player.name)、HP \(player.hp)、コスト \(player.cost)\(player.mana.map { "、マナ \($0)" } ?? "")、山札 \(player.deckCount)、手札 \(player.handCount)")
     }
 }
 
@@ -339,6 +351,33 @@ private struct CostPips: View {
                     .frame(width: 12, height: 12)
             }
         }
+    }
+}
+
+/// Mana em losangos roxos (igual à Web): usada para ativar magias.
+private struct ManaPips: View {
+    let mana: Int
+    let max: Int
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(0..<max, id: \.self) { i in
+                Diamond()
+                    .fill(i < mana ? Theme.arcane : Theme.borderSoft)
+                    .frame(width: 12, height: 12)
+            }
+        }
+    }
+}
+
+nonisolated struct Diamond: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.minX + rect.width * 0.9, y: rect.midY))
+        p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX + rect.width * 0.1, y: rect.midY))
+        p.closeSubpath()
+        return p
     }
 }
 
@@ -418,7 +457,7 @@ private struct HandFan: View {
                     .zIndex(selected ? 10 : Double(i))
                     .allowsHitTesting(false)
                     .accessibilityAddTraits(.isButton)
-                    .accessibilityHint(entry.playable ? "2回タップで使う" : "コストが足りません")
+                    .accessibilityHint(entry.playable ? "2回タップで使う" : (entry.card.paysWithMana ? "マナが足りません" : "コストが足りません"))
                     .accessibilityAction { Task { await vm.tapHandCard(entry) } }
             }
             // Faixas de toque: cada carta recebe a fatia que aparece dela no leque,

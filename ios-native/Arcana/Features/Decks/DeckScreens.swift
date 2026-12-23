@@ -307,7 +307,7 @@ struct AddCardSheet: View {
                 Text(card.name).font(ArcanaFont.sans(15, weight: .semibold)).foregroundStyle(Theme.text)
                 Text(card.isMonster
                      ? "\(card.tier ?? 0)族・コスト\(card.cost)・ATK \(card.attack ?? 0) DEF \(card.defense ?? 0)"
-                     : "魔法・コスト\(card.cost)・\(card.effectDescription ?? "")")
+                     : "魔法・マナ\(card.cost)・\(card.effectDescription ?? "")")
                     .font(ArcanaFont.sans(12)).foregroundStyle(Theme.muted).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

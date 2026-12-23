@@ -15,6 +15,7 @@ final class MockGame {
         var turnCount = 1
         var hp: [Side: Int] = [.player: 2000, .cpu: 2000]
         var cost: [Side: Int] = [.player: 3, .cpu: 3]
+        var mana: [Side: Int] = [.player: 1, .cpu: 1]
         var deck: [Side: [Int]] = [:]
         var hand: [Side: [Int]] = [:]
         var field: [Side: [FieldEntry]] = [.player: [], .cpu: []]
@@ -29,6 +30,8 @@ final class MockGame {
 
     static let startHP = 2000, handSize = 5, fieldLimit = 5, startCost = 3, maxCost = 10
     static let refundRate = 0.5
+    // Mana (PR #11 do masa): magias são ativadas com mana, não com custo.
+    static let startMana = 1, maxMana = 10, manaPerKill = 1
 
     let id: Int
     let hostId: Int
@@ -59,7 +62,11 @@ final class MockGame {
 
     var versionString: String { "v\(version)" }
     private func save() { version += 1 }
-    private func card(_ id: Int) -> Card { cards[id]! }
+    private func card(_ id: Int) -> Card {
+        var c = cards[id]!
+        c.costResource = c.isMonster ? "cost" : "mana"
+        return c
+    }
 
     func start(playerDeck: [Int], cpuDeck: [Int]) {
         var p = playerDeck.shuffled(), c = cpuDeck.shuffled()
@@ -82,7 +89,9 @@ final class MockGame {
 
     func acting(_ side: Side) -> Bool { status == "in_progress" && state.turn == side }
     var cpuTurnFlag: Bool { mode == "cpu" && status == "in_progress" && state.turn == .cpu }
-    func canAfford(_ side: Side, _ c: Card) -> Bool { c.cost <= state.cost[side, default: 0] }
+    func canAfford(_ side: Side, _ c: Card) -> Bool {
+        c.isSpell ? c.cost <= state.mana[side, default: 0] : c.cost <= state.cost[side, default: 0]
+    }
 
     private func addLog(_ text: String, _ side: Side? = nil, hide: String? = nil, only: Side? = nil) {
         state.log.append(LogEntry(t: text, s: side, h: hide, o: only))
@@ -163,6 +172,7 @@ final class MockGame {
                 addLog("\(tCard.name)は破壊された！")
                 state.field[foe]!.remove(at: targetIndex)
                 refundCost(foe, tCard)
+                gainManaForKill(side)
                 survived = nil
             }
             state.lastEvent = Event(type: "attack", side: side, index: attackerIndex, target: survived)
@@ -200,7 +210,7 @@ final class MockGame {
         let c = card(cardId)
         guard c.isSpell else { return }
         guard canAfford(side, c) else {
-            addLog("コストが足りません（必要 \(c.cost) / 現在 \(state.cost[side, default: 0])）", only: side); return save()
+            addLog("マナが足りません（必要 \(c.cost) / 現在 \(state.mana[side, default: 0])）", only: side); return save()
         }
         if c.effectTarget == "enemy_monster" || c.effectTarget == "self_monster" {
             let fieldSide = c.effectTarget == "enemy_monster" ? side.foe : side
@@ -228,16 +238,16 @@ final class MockGame {
     }
 
     private func castSpell(_ side: Side, _ c: Card, _ target: Int? = nil) {
-        state.cost[side, default: 0] -= c.cost
+        state.mana[side, default: 0] -= c.cost
         state.lastEvent = nil
-        addLog("{a}が\(c.name)を発動した！（コスト\(c.cost)）", side)
+        addLog("{a}が\(c.name)を発動した！（マナ\(c.cost)）", side)
         let value = c.effectValue ?? 0
         switch c.effectTarget {
-        case "enemy_monster": applyToMonster(c, side.foe, target, value)
-        case "self_monster": applyToMonster(c, side, target, value)
+        case "enemy_monster": applyToMonster(c, side.foe, target, value, caster: side)
+        case "self_monster": applyToMonster(c, side, target, value, caster: side)
         case "enemy_all_monster":
             for i in stride(from: state.field[side.foe, default: []].count - 1, through: 0, by: -1) {
-                applyToMonster(c, side.foe, i, value)
+                applyToMonster(c, side.foe, i, value, caster: side)
             }
         case "enemy_player": applyToPlayer(c, side.foe, value)
         case "self_player": applyToPlayer(c, side, value)
@@ -249,7 +259,7 @@ final class MockGame {
         checkFinish()
     }
 
-    private func applyToMonster(_ c: Card, _ owner: Side, _ index: Int?, _ value: Int) {
+    private func applyToMonster(_ c: Card, _ owner: Side, _ index: Int?, _ value: Int, caster: Side) {
         guard let index, let target = state.field[owner]?[safe: index] else { return }
         let tCard = card(target.cardId)
         switch c.effectAction {
@@ -257,6 +267,7 @@ final class MockGame {
             state.field[owner]!.remove(at: index)
             addLog("\(tCard.name)は破壊された！")
             refundCost(owner, tCard)
+            if owner != caster { gainManaForKill(caster) }
         case "damage":
             state.field[owner]![index].currentHp -= value
             addLog("\(tCard.name)に\(value)ダメージ！")
@@ -264,6 +275,7 @@ final class MockGame {
                 state.field[owner]!.remove(at: index)
                 addLog("\(tCard.name)は破壊された！")
                 refundCost(owner, tCard)
+                if owner != caster { gainManaForKill(caster) }
             }
         case "heal":
             state.field[owner]![index].currentHp = min(target.currentHp + value, tCard.tier ?? target.currentHp)
@@ -322,6 +334,7 @@ final class MockGame {
         addLog("{a}のターンです", side)
         guard state.turnCount != 1 else { return }
         state.cost[side] = min(state.cost[side, default: 0] + 1, Self.maxCost)
+        gainMana(side)
         drawCard(side)
     }
 
@@ -369,6 +382,7 @@ final class MockGame {
                 addLog("\(tCard.name)は破壊された！")
                 state.field[.player]!.removeFirst()
                 refundCost(.player, tCard)
+                gainManaForKill(.cpu)
                 targetIndex = nil
             }
             state.lastEvent = Event(type: "attack", side: .cpu, index: index, target: targetIndex)
@@ -391,6 +405,18 @@ final class MockGame {
         guard amount > 0 else { return }
         state.cost[side] = min(state.cost[side, default: 0] + amount, Self.maxCost)
         addLog("{a}のコストが\(amount)回復した", side)
+    }
+
+    private func gainMana(_ side: Side, _ amount: Int = 1) {
+        state.mana[side] = min(state.mana[side, default: Self.startMana] + amount, Self.maxMana)
+    }
+
+    /// Quem destrói um monstro (por ataque ou magia) ganha mana.
+    private func gainManaForKill(_ side: Side) {
+        let before = state.mana[side, default: Self.startMana]
+        gainMana(side, Self.manaPerKill)
+        let gained = state.mana[side, default: 0] - before
+        if gained > 0 { addLog("{a}のマナが\(gained)増えた", side) }
     }
 
     private func checkFinish() {
@@ -436,10 +462,12 @@ final class MockGame {
 
         let foeName = mode == "cpu" ? "CPU" : (guestName ?? "プレイヤー")
         let me = PlayerState(name: hostName, avatarLabel: String(hostName.prefix(1)), hp: state.hp[viewer, default: 0], maxHp: Self.startHP,
-                             cost: state.cost[viewer, default: 0], maxCost: Self.maxCost, deckCount: state.deck[viewer, default: []].count,
+                             cost: state.cost[viewer, default: 0], maxCost: Self.maxCost,
+                             mana: state.mana[viewer, default: 0], maxMana: Self.maxMana, deckCount: state.deck[viewer, default: []].count,
                              handCount: hand.count, hand: hand, field: field(viewer))
         let opp = PlayerState(name: foeName, avatarLabel: mode == "cpu" ? "敵" : String(foeName.prefix(1)), hp: state.hp[.cpu, default: 0],
                               maxHp: Self.startHP, cost: state.cost[.cpu, default: 0], maxCost: Self.maxCost,
+                              mana: state.mana[.cpu, default: 0], maxMana: Self.maxMana,
                               deckCount: state.deck[.cpu, default: []].count, handCount: state.hand[.cpu, default: []].count,
                               hand: nil, field: field(.cpu))
 

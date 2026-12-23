@@ -13,7 +13,7 @@ struct CardArt: View {
             if let url = card.imageURL {
                 AsyncImage(url: url) { phase in
                     if let image = phase.image {
-                        image.resizable().scaledToFill()
+                        FocusedImage(image: image, focus: card.focus)
                     } else {
                         rune
                     }
@@ -30,6 +30,31 @@ struct CardArt: View {
         Text(card.rune)
             .font(ArcanaFont.serif(runeSize))
             .foregroundStyle(card.isSpell ? Color(hex: 0xE8DAFF) : Theme.goldLight)
+    }
+}
+
+/// Imagem com a "parte a mostrar" da carta (image_focus), igual à Web:
+/// cobre o quadro, o ponto (x%, y%) da imagem fica em (x%, y%) do quadro,
+/// e amplia `zoom` vezes em torno desse ponto.
+struct FocusedImage: View {
+    let image: Image
+    let focus: ImageFocus
+    var body: some View {
+        GeometryReader { box in
+            let w = box.size.width, h = box.size.height
+            let fx = min(max(focus.x, 0), 100) / 100, fy = min(max(focus.y, 0), 100) / 100
+            ZStack(alignment: .topLeading) {
+                Color.clear.frame(width: w, height: h)
+                // Alinha o ponto (fx, fy) da imagem com o ponto (fx, fy) do quadro.
+                image.resizable().scaledToFill()
+                    .frame(minWidth: w, minHeight: h)
+                    .alignmentGuide(.leading) { d in d.width * fx - w * fx }
+                    .alignmentGuide(.top) { d in d.height * fy - h * fy }
+            }
+            .frame(width: w, height: h, alignment: .topLeading)
+            .scaleEffect(min(max(focus.zoom, 1), ImageFocus.maxZoom), anchor: UnitPoint(x: fx, y: fy))
+            .clipped()
+        }
     }
 }
 
@@ -78,16 +103,19 @@ extension View {
     }
 }
 
+/// Número de custo da carta. Magia usa mana: o quadro fica roxo (igual à Web).
 struct CostBadge: View {
     let cost: Int
     var size: CGFloat = 20
+    var mana = false
     var body: some View {
         Text("\(cost)")
             .font(ArcanaFont.number(size * 0.6, weight: .heavy))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(Theme.costBg, in: RoundedRectangle(cornerRadius: 3))
-            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Theme.costBorder, lineWidth: 1))
+            .background(mana ? Theme.manaBg : Theme.costBg, in: RoundedRectangle(cornerRadius: 3))
+            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(mana ? Theme.arcaneLight : Theme.costBorder, lineWidth: 1))
+            .accessibilityLabel(mana ? "マナ \(cost)" : "コスト \(cost)")
     }
 }
 
@@ -122,7 +150,7 @@ struct CardView: View {
     var body: some View {
         VStack(spacing: 4 * s) {
             HStack {
-                CostBadge(cost: card.cost, size: 20 * s)
+                CostBadge(cost: card.cost, size: 20 * s, mana: card.paysWithMana)
                 Spacer()
                 Text(card.isMonster ? "\(card.tier ?? 0)族" : "魔法")
                     .font(ArcanaFont.serif(10 * s))
@@ -166,7 +194,7 @@ struct CardView: View {
         if card.isMonster {
             return "\(card.name)、コスト\(card.cost)、攻撃力\(card.attack ?? 0)、防御力\(card.defense ?? 0)"
         }
-        return "\(card.name)、魔法、コスト\(card.cost)、\(card.effectDescription ?? "")"
+        return "\(card.name)、魔法、マナ\(card.cost)、\(card.effectDescription ?? "")"
     }
 }
 
