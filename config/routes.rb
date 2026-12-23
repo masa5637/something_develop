@@ -37,6 +37,16 @@ Rails.application.routes.draw do
     end
   end
 
+  # 管理画面（users.admin = true の人だけ。それ以外は 404）
+  namespace :admin do
+    root "dashboard#index"
+    resources :users, only: [:index, :show, :destroy] do
+      member { patch :toggle_admin }
+    end
+    resources :cards, only: [:index, :destroy]
+    resources :games, only: [:index, :destroy]
+  end
+
   resources :games, only: [:show, :create, :destroy] do
     collection do
       post :create_room

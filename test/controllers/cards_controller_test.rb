@@ -2,6 +2,7 @@ require "test_helper"
 
 class CardsControllerTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
+  include ModerationHelper
 
   setup do
     sign_in users(:one)
@@ -55,5 +56,16 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     sign_out users(:one)
     get cards_url
     assert_redirected_to new_user_session_url
+  end
+
+  test "AI が不適切と判定した画像では作成できずフォームにエラーが出る" do
+    with_moderation(FakeModerationClient.rejecting) do
+      assert_no_difference -> { Card.count } do
+        post cards_url, params: { card: { name: "炎の竜", card_type: "monster", tier: 200, attack: 120, defense: 80,
+                                          image: fixture_file_upload("card.png", "image/png") } }
+      end
+      assert_response :unprocessable_entity
+      assert_includes response.body, "不適切な内容が含まれている可能性があるため使えません"
+    end
   end
 end

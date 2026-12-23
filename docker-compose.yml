@@ -21,6 +21,8 @@ services:
       DATABASE_HOST: db
       DATABASE_PASSWORD: password
       BUNDLE_PATH: /usr/local/bundle
+      # カード画像の AI 判定用。値はリポジトリに書かず、手元の .env か環境変数で渡す
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
 
 volumes:
   postgres_data:

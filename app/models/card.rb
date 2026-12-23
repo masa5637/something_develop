@@ -51,6 +51,7 @@ class Card < ApplicationRecord
 
   validates :name, presence: true
   validates :card_type, inclusion: { in: %w[monster spell] }
+  validate :image_must_be_appropriate
 
   with_options if: -> { card_type == "monster" } do
     validates :tier, inclusion: { in: TIERS }
@@ -105,6 +106,32 @@ class Card < ApplicationRecord
   end
 
   private
+
+  # 新しくアップロードされた画像だけを AI で判定する（コピー時など既存の画像は対象外）
+  def image_must_be_appropriate
+    change = attachment_changes["image"]
+    return unless change.is_a?(ActiveStorage::Attached::Changes::CreateOne)
+
+    bytes, content_type = pending_image_data(change.attachable)
+    return if bytes.nil?
+
+    result = ImageModerator.check(bytes, content_type)
+    errors.add(:image, :inappropriate) if result.rejected?
+  end
+
+  def pending_image_data(attachable)
+    io, content_type =
+      if attachable.is_a?(Hash)
+        [attachable[:io], attachable[:content_type]]
+      elsif attachable.respond_to?(:read) && attachable.respond_to?(:content_type)
+        [attachable, attachable.content_type] # フォームからのアップロード
+      end
+    return nil unless io.respond_to?(:read)
+
+    data = io.read
+    io.rewind if io.respond_to?(:rewind)
+    [data, content_type.to_s]
+  end
 
   def stats_match_tier
     return if attack.nil? || defense.nil? || tier.nil?

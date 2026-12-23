@@ -1,0 +1,53 @@
+<div class="page admin-page">
+  <%= render "admin/nav" %>
+
+  <div class="admin-filters">
+    <div class="ds-segmented admin-filter" aria-label="状態">
+      <% ([["すべて", nil]] + Admin::GamesController::STATUSES.map { |k, v| [v, k] }).each do |label, value| %>
+        <%= link_to label, admin_games_path(status: value, mode: params[:mode].presence), class: (params[:status].presence == value ? "is-on" : nil) %>
+      <% end %>
+    </div>
+    <div class="ds-segmented admin-filter" aria-label="モード">
+      <% [["すべて", nil], ["CPU", "cpu"], ["オンライン", "online"]].each do |label, value| %>
+        <%= link_to label, admin_games_path(status: params[:status].presence, mode: value), class: (params[:mode].presence == value ? "is-on" : nil) %>
+      <% end %>
+    </div>
+  </div>
+
+  <p class="admin-muted admin-note">「終了する」は対戦中・待機中の対戦を削除します。プレイヤーの画面からも消えます。終了した対戦（戦績）は消せません。</p>
+
+  <div class="ds-panel admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr><th>#</th><th>状態</th><th>種類</th><th>プレイヤー</th><th class="num">ターン</th><th>最後の動き</th><th></th></tr>
+      </thead>
+      <tbody>
+        <% @games.each do |g| %>
+          <tr>
+            <td class="admin-muted"><%= g.id %></td>
+            <td><%= admin_game_status(g) %></td>
+            <td><%= admin_game_label(g) %></td>
+            <td>
+              <%= link_to admin_user_name(g.user), admin_user_path(g.user), class: "admin-link" %>
+              <% if g.guest %> vs <%= link_to admin_user_name(g.guest), admin_user_path(g.guest), class: "admin-link" %><% end %>
+              <% if g.finished? && g.winner %>
+                <span class="admin-muted">（勝者: <%= admin_winner_name(g) %>）</span>
+              <% end %>
+            </td>
+            <td class="num"><%= g.state["turn_count"] || "—" %></td>
+            <td class="admin-muted"><%= admin_time(g.updated_at) %></td>
+            <td class="actions">
+              <% unless g.finished? %>
+                <%= button_to "終了する", admin_game_path(g, status: params[:status].presence), method: :delete,
+                      class: "ds-btn ds-btn--danger ds-btn--sm",
+                      form: { onsubmit: "return confirm('#{j "対戦 ##{g.id} を終了（削除）しますか？"}');" } %>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <% if @games.empty? %><p class="empty-note">対戦はありません</p><% end %>
+  </div>
+  <%= admin_pager %>
+</div>

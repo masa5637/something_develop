@@ -1,0 +1,14 @@
+<%# 管理画面のカード1枚。使い方: render "admin/cards/item", card: c, show_owner: true %>
+<div class="admin-card">
+  <%= render "cards/face", card: card, size: "sm" %>
+  <div class="admin-card__meta">
+    <div class="admin-card__name" title="<%= card.name %>"><%= card.name %></div>
+    <% if show_owner %>
+      <%= link_to admin_user_name(card.user), admin_user_path(card.user), class: "admin-link admin-card__owner" %>
+    <% end %>
+    <div class="admin-muted admin-card__date"><%= admin_time(card.created_at) %></div>
+  </div>
+  <%= button_to "削除", admin_card_path(card), method: :delete,
+        class: "ds-btn ds-btn--danger ds-btn--sm ds-btn--block",
+        form: { onsubmit: "return confirm('#{j "「#{card.name}」（#{admin_user_name(card.user)}）を削除しますか？デッキからも外れます。"}');" } %>
+</div>

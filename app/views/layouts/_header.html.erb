@@ -8,7 +8,8 @@
         <% [[:home, "ホーム", root_path],
             [:battle, "対戦", lobby_index_path],
             [:cards, "マイカード", cards_path],
-            [:decks, "マイデッキ", decks_path]].each do |key, label, path| %>
+            [:decks, "マイデッキ", decks_path],
+            ([:admin, "管理", admin_root_path] if current_user.admin?)].compact.each do |key, label, path| %>
           <%= link_to label, path, class: ["app-nav__link", ("is-current" if nav_section == key)].compact.join(" "),
                 aria: { current: (nav_section == key ? "page" : nil) } %>
         <% end %>
