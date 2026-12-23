@@ -2,6 +2,12 @@
 # エラー文そのものの日本語訳は rails-i18n の gem に入っている
 ja:
   activerecord:
+    errors:
+      models:
+        card:
+          attributes:
+            image:
+              inappropriate: に不適切な内容が含まれている可能性があるため使えません。別の画像を選んでください
     models:
       user: ユーザー
       card: カード
