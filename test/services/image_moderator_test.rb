@@ -55,4 +55,27 @@ class ImageModeratorTest < ActiveSupport::TestCase
       assert_empty client.requests
     end
   end
+
+  test "結果は毎回ログに残る（判定しなかったときも）" do
+    log = capture_log { ImageModerator.check(PNG, "image/png") }
+    assert_match(/\[ImageModerator\] status=skipped .*reason="disabled"/, log)
+
+    with_moderation(FakeModerationClient.rejecting) do
+      log = capture_log { ImageModerator.check(PNG, "image/png") }
+      assert_match(/status=rejected category="sexual"/, log)
+      assert_includes log, "bytes=#{PNG.bytesize}"
+    end
+  end
+
+  private
+
+  def capture_log
+    io = StringIO.new
+    original = Rails.logger
+    Rails.logger = ActiveSupport::Logger.new(io)
+    yield
+    io.string
+  ensure
+    Rails.logger = original
+  end
 end
