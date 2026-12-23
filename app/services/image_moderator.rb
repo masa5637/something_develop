@@ -66,7 +66,19 @@ class ImageModerator
     end
 
     # bytes: 画像のバイナリ、content_type: "image/png" など
+    # 結果は毎回ログに残す（判定しなかった理由も含む）
     def check(bytes, content_type)
+      result = judge(bytes, content_type)
+      Rails.logger.info(
+        "[ImageModerator] status=#{result.status} category=#{result.category.inspect} " \
+        "reason=#{result.reason.inspect} type=#{content_type} bytes=#{bytes.bytesize}"
+      )
+      result
+    end
+
+    private
+
+    def judge(bytes, content_type)
       return skipped("disabled") unless enabled?
       return skipped("unsupported_type") unless SUPPORTED_TYPES.include?(content_type)
       return skipped("too_large") if bytes.bytesize > MAX_BYTES
@@ -90,8 +102,6 @@ class ImageModerator
       Rails.logger.warn("[ImageModerator] API error, skipped: #{e.class}: #{e.message}")
       skipped("api_error")
     end
-
-    private
 
     def interpret(message)
       case message.stop_reason

@@ -28,6 +28,23 @@
    ANTHROPIC_API_KEY=sk-ant-...
    ```
 
-3. `docker compose up` し直す。`docker-compose.yml` が `.env` の値を web コンテナに渡します。
+3. web コンテナを作り直す。`docker-compose.yml` が `.env` の値を web コンテナに渡します。
+
+   ```
+   docker compose up -d --force-recreate web
+   ```
+
+   `docker compose restart web` では `.env` を読み直さないので、キーが渡りません。
+
+## 確認のしかた
+
+- 判定の結果は毎回 `log/development.log`（本番は `log/production.log`）に残ります。
+
+  ```
+  [ImageModerator] status=rejected category="sexual" reason="..." type=image/jpeg bytes=198359
+  ```
+
+  `status` は `ok`（保存）、`rejected`（保存しない）、`skipped`（判定しないで保存）のどれかです。`skipped` のときは `reason` に理由が入ります（`disabled` はキーなし）。
+- キーがないままサーバーを起動すると、起動時に「ANTHROPIC_API_KEY が設定されていないため…」という警告がログに出ます。
 
 本番環境では、サーバーの環境変数に `ANTHROPIC_API_KEY` を設定してください。キーをリポジトリのファイルに書かないでください。
