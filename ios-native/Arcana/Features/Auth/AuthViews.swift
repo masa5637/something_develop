@@ -1,71 +1,29 @@
 import SwiftUI
 
-/// Logo ARCANA com o selo (círculo duplo + estrela), como na tela 01.
-struct ArcanaSeal: View {
-    var size: CGFloat = 220
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(Theme.gold.opacity(0.55), lineWidth: 1)
-            Circle().stroke(Theme.gold.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [2, 4])).padding(size * 0.06)
-            StarShape().stroke(Theme.gold.opacity(0.35), lineWidth: 1).padding(size * 0.12)
-            Text("ARCANA")
-                .font(ArcanaFont.serif(size * 0.17))
-                .tracking(size * 0.03)
-                .foregroundStyle(Theme.gold)
-        }
-        .frame(width: size, height: size)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("ARCANA")
-    }
-}
-
-nonisolated struct StarShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let c = CGPoint(x: rect.midX, y: rect.midY)
-        let r = min(rect.width, rect.height) / 2
-        var p = Path()
-        let points = (0..<5).map { i -> CGPoint in
-            let a = -Double.pi / 2 + Double(i) * 4 * Double.pi / 5
-            return CGPoint(x: c.x + r * cos(a), y: c.y + r * sin(a))
-        }
-        p.move(to: points[0])
-        points.dropFirst().forEach { p.addLine(to: $0) }
-        p.closeSubpath()
-        return p
-    }
-}
-
-struct SplashView: View {
-    @State private var progress: CGFloat = 0.1
-
-    var body: some View {
-        VStack(spacing: 28) {
-            Spacer()
-            ArcanaSeal(size: 240)
-            Text("カードを創り、デッキを組み、召喚師と戦え")
-                .font(ArcanaFont.sans(12))
-                .tracking(1)
-                .foregroundStyle(Theme.muted)
-            Spacer()
-            ZStack(alignment: .leading) {
-                Rectangle().fill(Theme.borderSoft)
-                Rectangle().fill(Theme.gold).frame(width: 90 * progress)
-            }
-            .frame(width: 90, height: 2)
-            .padding(.bottom, 40)
-        }
-        .frame(maxWidth: .infinity)
-        .arcanaBackground()
-        .onAppear { withAnimation(.easeInOut(duration: 0.9)) { progress = 1 } }
-    }
-}
-
+/// Entrada sem sessão: na primeira vez mostra o onboarding, depois o login.
+/// O onboarding termina no cadastro (新規登録してはじめる) ou no login.
 struct AuthFlowView: View {
+    @AppStorage("arcana.onboardingDone") private var onboardingDone = false
+    @State private var path: [AuthRoute] = []
+
     var body: some View {
-        NavigationStack { LoginView() }
+        if onboardingDone {
+            NavigationStack(path: $path) {
+                LoginView()
+                    .navigationDestination(for: AuthRoute.self) { _ in SignUpView() }
+            }
+            .transition(.opacity)
+        } else {
+            OnboardingView { finish in
+                path = finish == .signUp ? [.signUp] : []
+                withAnimation(.easeOut(duration: 0.3)) { onboardingDone = true }
+            }
+            .transition(.opacity)
+        }
     }
 }
+
+enum AuthRoute: Hashable { case signUp }
 
 struct LoginView: View {
     @Environment(AppState.self) private var app

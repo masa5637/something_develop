@@ -29,7 +29,7 @@ final class AppState {
     }
 
     func bootstrap() async {
-        try? await Task.sleep(for: .milliseconds(900)) // tempo da splash
+        try? await Task.sleep(for: SplashView.duration) // tempo da animação da splash
         if let fetched = try? await api.rules() { rules = fetched }
         guard let saved = TokenStore.load(account: tokenAccount) else {
             phase = .signedOut
