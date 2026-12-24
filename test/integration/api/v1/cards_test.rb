@@ -36,7 +36,7 @@ class Api::V1::CardsTest < ActionDispatch::IntegrationTest
     assert_response :created
     assert_equal "相手プレイヤー（HP）に200のダメージを与える", json.dig("card", "effect_description")
     assert_nil json.dig("card", "tier")
-    assert_equal 2, json.dig("card", "cost")
+    assert_equal 1 + 3, json.dig("card", "cost") # 相手プレイヤー 1 ＋ ダメージ 200 は 3
   end
 
   test "ルール違反は 422 でモデルのメッセージが返る" do

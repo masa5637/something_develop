@@ -174,13 +174,13 @@ var actionsRequireValue = <%= raw Card::ACTIONS_REQUIRE_VALUE.to_json %>;
 var MONSTER_COSTS = <%= raw Card::MONSTER_COSTS.to_json %>;
 var TARGET_COSTS = <%= raw Card::TARGET_COSTS.to_json %>;
 var ACTION_COSTS = <%= raw Card::ACTION_COSTS.to_json %>;
-var ATK_ACTIONS = <%= raw Card::ATK_ACTIONS.to_json %>;
-var ATK_COST_STEP = <%= Card::ATK_COST_STEP %>;
+var VALUE_COST_ACTIONS = <%= raw Card::VALUE_COST_ACTIONS.to_json %>;
+var VALUE_COST_STEP = <%= Card::VALUE_COST_STEP %>;
 // cards.rb の Card.action_cost と同じ計算
 function actionCost(action) {
-  if (ATK_ACTIONS.includes(action)) {
+  if (VALUE_COST_ACTIONS.includes(action)) {
     var v = parseInt(document.getElementById('card_effect_value').value) || 0;
-    return Math.floor(Math.max(v - 1, 0) / ATK_COST_STEP);
+    return Math.floor(Math.max(v - 1, 0) / VALUE_COST_STEP);
   }
   return ACTION_COSTS[action] || 0;
 }
