@@ -42,18 +42,17 @@ class Card < ApplicationRecord
 
   # 魔法：効果のコスト
   ACTION_COSTS = {
-    "destroy"  => 3,
-    "damage"   => 1,
-    "heal"     => 1
+    "destroy"  => 3
   }.freeze
 
-  # ATK 上昇・下降の効果のマナは数値で決まる: 1〜50 は 0、51〜100 は 1、… 251〜300 は 5
-  ATK_ACTIONS = %w[atk_up atk_down].freeze
-  ATK_COST_STEP = 50
+  # 数値のある効果（ダメージ・回復・ATK 上昇・下降）のマナは数値で決まる:
+  # 1〜50 は 0、51〜100 は 1、… 251〜300 は 5
+  VALUE_COST_ACTIONS = %w[damage heal atk_up atk_down].freeze
+  VALUE_COST_STEP = 50
 
   def self.action_cost(action, value)
-    if ATK_ACTIONS.include?(action)
-      [value.to_i - 1, 0].max / ATK_COST_STEP
+    if VALUE_COST_ACTIONS.include?(action)
+      [value.to_i - 1, 0].max / VALUE_COST_STEP
     else
       ACTION_COSTS.fetch(action, 0)
     end

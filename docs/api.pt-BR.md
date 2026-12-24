@@ -120,9 +120,9 @@ Devolve as constantes dos models como estão. Leia os números daqui em vez de f
     "effect_targets": { "enemy_monster": "相手モンスター1体", "enemy_all_monster": "相手モンスター全体", "self_monster": "自分のモンスター1体", "enemy_player": "相手プレイヤー（HP）", "self_player": "自分のプレイヤー（HP）" },
     "target_costs": { "enemy_monster": 1, "enemy_all_monster": 2, "self_monster": 0, "enemy_player": 1, "self_player": 0 },
     "effect_actions": { "destroy": "破壊（即死）させる", "damage": "ダメージを与える", "heal": "HPを回復させる", "atk_up": "ATKを上昇させる", "atk_down": "ATKを下降させる" },
-    "action_costs": { "destroy": 3, "damage": 1, "heal": 1 },
-    "atk_actions": ["atk_up", "atk_down"],
-    "atk_cost_step": 50,
+    "action_costs": { "destroy": 3 },
+    "value_cost_actions": ["damage", "heal", "atk_up", "atk_down"],
+    "value_cost_step": 50,
     "actions_require_value": ["damage", "heal", "atk_up", "atk_down"],
     "player_targets": ["enemy_player", "self_player"],
     "player_actions": ["damage", "heal"],
@@ -136,7 +136,7 @@ Devolve as constantes dos models como estão. Leia os números daqui em vez de f
 
 Regras para criar cartas (validações do model):
 - Monstro: `tier` deve ser um de `tiers`; `attack + defense == tier`, ambos inteiros ≥ 0. Custo = `monster_costs[tier]`.
-- Magia: `effect_target` e `effect_action` são obrigatórios. Para efeitos em `actions_require_value`, `effect_value` (1 a `max_effect_value`) também é obrigatório. A **mana** necessária = `target_costs[target] + mana do efeito` (magias são ativadas com mana, não com custo). A mana do efeito, para `atk_actions` (subir/baixar ATK), depende do valor: `floor(max(effect_value - 1, 0) / atk_cost_step)` (1–50 → 0, 51–100 → 1, … 251–300 → 5); para os outros, `action_costs[action]`. O `cost` no JSON da carta já vem calculado.
+- Magia: `effect_target` e `effect_action` são obrigatórios. Para efeitos em `actions_require_value`, `effect_value` (1 a `max_effect_value`) também é obrigatório. A **mana** necessária = `target_costs[target] + mana do efeito` (magias são ativadas com mana, não com custo). A mana do efeito, para `value_cost_actions` (dano, cura, subir/baixar ATK), depende do valor: `floor(max(effect_value - 1, 0) / value_cost_step)` (1–50 → 0, 51–100 → 1, … 251–300 → 5); para os outros, `action_costs[action]`. O `cost` no JSON da carta já vem calculado.
 
 ### 3-3. Cartas
 

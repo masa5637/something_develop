@@ -78,15 +78,15 @@ class GameManaTest < ActiveSupport::TestCase
   end
 
   test "魔法で倒しても +1、全体魔法で 2 体倒せば +2。倒されたコストの返却は今までどおり" do
-    spell = give("player", create_spell(@host, "嵐", target: "enemy_all_monster", action: "damage", value: 300)) # 3マナ
+    spell = give("player", create_spell(@host, "嵐", target: "enemy_all_monster", action: "damage", value: 300)) # 2 + 5 = 7マナ
     put_on_field("cpu", create_monster(@guest, "小鬼A", tier: 150))
     put_on_field("cpu", create_monster(@guest, "小鬼B", tier: 150))
-    set("player_mana" => 3, "cpu_cost" => 0)
+    set("player_mana" => 7, "cpu_cost" => 0)
 
     @game.select_spell("player", spell.id)
 
     assert_empty @game.state["cpu_field"]
-    assert_equal 2, @game.mana_of("player") # 3 - 3 + 2
+    assert_equal 2, @game.mana_of("player") # 7 - 7 + 2
     assert_equal 2, @game.cost_of("cpu")    # 2体 × (コスト2 × 0.5)
   end
 
