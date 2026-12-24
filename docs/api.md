@@ -118,13 +118,15 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
     "monster_costs": { "100": 1, "150": 2, "200": 3, "300": 5 },
     "effect_targets": { "enemy_monster": "相手モンスター1体", "enemy_all_monster": "相手モンスター全体", "self_monster": "自分のモンスター1体", "enemy_player": "相手プレイヤー（HP）", "self_player": "自分のプレイヤー（HP）" },
     "target_costs": { "enemy_monster": 1, "enemy_all_monster": 2, "self_monster": 0, "enemy_player": 1, "self_player": 0 },
-    "effect_actions": { "destroy": "破壊（即死）させる", "damage": "ダメージを与える", "heal": "HPを回復させる", "atk_up": "ATKを上昇させる", "atk_down": "ATKを下降させる" },
-    "action_costs": { "destroy": 3 },
-    "value_cost_actions": ["damage", "heal", "atk_up", "atk_down"],
+    "effect_actions": { "destroy": "破壊（即死）させる", "damage": "ダメージを与える", "heal": "HPを回復させる", "atk_up": "ATKを上昇させる", "atk_down": "ATKを下降させる", "drain": "ダメージを与え、同じだけ自分のHPを回復する", "draw": "カードを引く", "reattack": "もう一度攻撃できるようにする", "stun": "行動不能にする" },
+    "action_costs": { "destroy": 3, "reattack": 2 },
+    "value_cost_actions": ["damage", "heal", "atk_up", "atk_down", "drain"],
     "value_cost_step": 50,
-    "actions_require_value": ["damage", "heal", "atk_up", "atk_down"],
-    "player_targets": ["enemy_player", "self_player"],
-    "player_actions": ["damage", "heal"],
+    "actions_require_value": ["damage", "heal", "atk_up", "atk_down", "drain", "draw", "stun"],
+    "action_targets": { "destroy": ["enemy_monster", "enemy_all_monster", "self_monster"], "damage": ["enemy_monster", "enemy_all_monster", "self_monster", "enemy_player", "self_player"], "heal": ["enemy_monster", "enemy_all_monster", "self_monster", "enemy_player", "self_player"], "atk_up": ["enemy_monster", "enemy_all_monster", "self_monster"], "atk_down": ["enemy_monster", "enemy_all_monster", "self_monster"], "drain": ["enemy_monster", "enemy_player"], "draw": ["self_player"], "reattack": ["self_monster"], "stun": ["enemy_monster", "enemy_all_monster"] },
+    "value_cost_extra": { "drain": 1 },
+    "count_actions": ["draw", "stun"],
+    "max_count": 3,
     "single_target_effects": ["enemy_monster", "self_monster"]
   },
   "deck": { "max_cards": 25, "min_monster": 5, "min_spell": 5, "max_tier_300": 2 },
@@ -135,7 +137,7 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
 
 カードの作り方のルール（モデルのバリデーション）:
 - モンスター: `tier` は `tiers` のどれか。`attack + defense == tier`、どちらも 0 以上の整数。コストは `monster_costs[tier]`。
-- 魔法: `effect_target` と `effect_action` が必須。`actions_require_value` に入っている効果は `effect_value`（1〜`max_effect_value`）も必須。必要な**マナ**は `target_costs[target] + 効果のマナ`（魔法はコストではなくマナで発動する）。効果のマナは、`value_cost_actions`（ダメージ・回復・ATK上昇・下降）なら数値で決まり `floor(max(effect_value - 1, 0) / value_cost_step)`（1〜50 は 0、51〜100 は 1、… 251〜300 は 5）、それ以外は `action_costs[action]`。カードの JSON の `cost` はこの計算済みの値。
+- 魔法: `effect_target` と `effect_action` が必須。`actions_require_value` に入っている効果は `effect_value` も必須（`count_actions` のドロー枚数・行動不能ターン数は 1〜`max_count`、それ以外は 1〜`max_effect_value`）。必要な**マナ**は `target_costs[target] + 効果のマナ`（魔法はコストではなくマナで発動する）。効果のマナは、`value_cost_actions`（ダメージ・回復・ATK上昇・下降・吸収）なら数値で決まり `floor(max(effect_value - 1, 0) / value_cost_step) + value_cost_extra[action]`（1〜50 は 0、51〜100 は 1、… 251〜300 は 5。吸収はさらに +1）、`count_actions`（ドロー・行動不能）なら `effect_value`（枚数・ターン数）と同じ、それ以外は `action_costs[action]`。カードの JSON の `cost` はこの計算済みの値。
 
 ### 3-3. カード
 
@@ -151,7 +153,12 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
 | POST | `/api/v1/cards/:id/duplicate` | なし | 201 `{ "card": コピー }`（画像もコピー） | 404, 422 |
 
 - 画像なしなら JSON（`{ "card": { ... } }`）、画像ありなら `multipart/form-data` で `card[image]` を送ります（Web と同じパラメータ名）。
-- `player_targets` が対象のときは、効果は `player_actions`（ダメージ・回復）だけ選べます。それ以外を送ると 422 `validation_failed` です。
+- 効果ごとに選べる対象は `action_targets` のとおりです。それ以外の組み合わせを送ると 422 `validation_failed` です。
+- 効果の動き:
+  - `drain`（吸収）: 対象に `effect_value` のダメージを与え、与えたダメージ（モンスターなら残り HP まで）だけ自分の HP を回復（上限は開始時の HP）。
+  - `draw`（ドロー）: 自分が `effect_value` 枚引く。山札が足りなければ引けるだけ。
+  - `reattack`（再行動）: 自分のモンスター1体の `attacked` を false に戻し、このターンもう一度攻撃できる。
+  - `stun`（行動不能）: 相手のモンスターが、持ち主のターンを `effect_value` 回分攻撃できない。場のモンスターの `stunned_turns` が残りのターン数で、持ち主のターンが終わるたびに 1 減る。
 - **画像の映す部分**（`image_focus`）: 元の画像はそのまま保存し、表示のときにどこを映すかを持ちます。
   - `x` / `y`: 枠の中心に合わせたい点。画像の左上を 0、右下を 100 とした %（0〜100、初期値 50 / 50）。送るときは `card[image_x]` / `card[image_y]`。
   - `zoom`: 拡大率（1〜3、初期値 1）。送るときは `card[image_zoom]`。
@@ -300,7 +307,7 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
     ],
     "field": [
       { "index": 0, "card": { "...": "カードの JSON" }, "current_hp": 150, "max_hp": 200,
-        "atk": 140, "base_atk": 120, "def": 80, "attacked": false }
+        "atk": 140, "base_atk": 120, "def": 80, "attacked": false, "stunned_turns": 0 }
     ]
   },
   "opponent": {

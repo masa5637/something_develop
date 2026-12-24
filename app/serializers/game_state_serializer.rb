@@ -122,7 +122,8 @@ class GameStateSerializer
         atk: m[:atk],
         base_atk: card.attack,
         def: card.defense,
-        attacked: m[:attacked] ? true : false
+        attacked: m[:attacked] ? true : false,
+        stunned_turns: m[:stunned].to_i
       }
     end
   end

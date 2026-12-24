@@ -173,7 +173,7 @@
               <%= button_to select_attacker_game_path(@game, attacker_index: m[:index]),
                     method: :post,
                     data: { turbo: false },
-                    disabled: m[:attacked] || !my_turn || pending_spell,
+                    disabled: m[:attacked] || m[:stunned].to_i.positive? || !my_turn || pending_spell,
                     class: "fcard-button" do %>
                 <%= render "games/field_card", m: m,
                       extra: "#{'attacked' if m[:attacked]} #{'selected-attacker' if is_pending_attacker} #{'hit' if hit} #{'acting' if my_acting} #{'summoned' if my_summoned}" %>

@@ -37,33 +37,60 @@ class Card < ApplicationRecord
     "damage"   => "ダメージを与える",
     "heal"     => "HPを回復させる",
     "atk_up"   => "ATKを上昇させる",
-    "atk_down" => "ATKを下降させる"
+    "atk_down" => "ATKを下降させる",
+    "drain"    => "ダメージを与え、同じだけ自分のHPを回復する",
+    "draw"     => "カードを引く",
+    "reattack" => "もう一度攻撃できるようにする",
+    "stun"     => "行動不能にする"
   }.freeze
 
-  # 魔法：効果のコスト
+  # 効果ごとに選べる対象（意味のない組み合わせは作れない）
+  MONSTER_TARGETS = %w[enemy_monster enemy_all_monster self_monster].freeze
+  ACTION_TARGETS = {
+    "destroy"  => MONSTER_TARGETS,
+    "damage"   => EFFECT_TARGETS.keys,
+    "heal"     => EFFECT_TARGETS.keys,
+    "atk_up"   => MONSTER_TARGETS,
+    "atk_down" => MONSTER_TARGETS,
+    "drain"    => %w[enemy_monster enemy_player],
+    "draw"     => %w[self_player],
+    "reattack" => %w[self_monster],
+    "stun"     => %w[enemy_monster enemy_all_monster]
+  }.freeze
+
+  # 魔法：効果のコスト（数値で変わらないもの）
   ACTION_COSTS = {
-    "destroy"  => 3
+    "destroy"  => 3,
+    "reattack" => 2
   }.freeze
 
-  # 数値のある効果（ダメージ・回復・ATK 上昇・下降）のマナは数値で決まる:
-  # 1〜50 は 0、51〜100 は 1、… 251〜300 は 5
-  VALUE_COST_ACTIONS = %w[damage heal atk_up atk_down].freeze
+  # 数値のある効果（ダメージ・回復・ATK 上昇・下降・吸収）のマナは数値で決まる:
+  # 1〜50 は 0、51〜100 は 1、… 251〜300 は 5。吸収はさらに +1
+  VALUE_COST_ACTIONS = %w[damage heal atk_up atk_down drain].freeze
   VALUE_COST_STEP = 50
+  VALUE_COST_EXTRA = { "drain" => 1 }.freeze
+
+  # 枚数・ターン数を選ぶ効果。マナは選んだ数と同じ
+  COUNT_ACTIONS = { "draw" => "枚数", "stun" => "ターン数" }.freeze
+  MAX_COUNT = 3
 
   def self.action_cost(action, value)
     if VALUE_COST_ACTIONS.include?(action)
-      [value.to_i - 1, 0].max / VALUE_COST_STEP
+      [value.to_i - 1, 0].max / VALUE_COST_STEP + VALUE_COST_EXTRA.fetch(action, 0)
+    elsif COUNT_ACTIONS.key?(action)
+      value.to_i
     else
       ACTION_COSTS.fetch(action, 0)
     end
   end
 
-  # 数値指定が必要な効果
-  ACTIONS_REQUIRE_VALUE = %w[damage heal atk_up atk_down].freeze
+  # 効果の数値の上限（枚数・ターン数は 3、それ以外は 300）
+  def self.max_value_for(action)
+    COUNT_ACTIONS.key?(action) ? MAX_COUNT : MAX_EFFECT_VALUE
+  end
 
-  # プレイヤー（HP）が対象のときに選べる効果（破壊や ATK の上下はモンスターにしか意味がない）
-  PLAYER_TARGETS = %w[enemy_player self_player].freeze
-  PLAYER_ACTIONS = %w[damage heal].freeze
+  # 数値指定が必要な効果
+  ACTIONS_REQUIRE_VALUE = %w[damage heal atk_up atk_down drain draw stun].freeze
 
   validates :name, presence: true
   validates :card_type, inclusion: { in: %w[monster spell] }
@@ -82,9 +109,9 @@ class Card < ApplicationRecord
     validates :effect_action, inclusion: { in: EFFECT_ACTIONS.keys }
     validates :effect_value,
               presence: true,
-              numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: MAX_EFFECT_VALUE },
+              numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: ->(card) { Card.max_value_for(card.effect_action) } },
               if: -> { ACTIONS_REQUIRE_VALUE.include?(effect_action) }
-    validate :action_must_suit_player_target
+    validate :action_must_suit_target
   end
 
   def monster?
@@ -108,10 +135,17 @@ class Card < ApplicationRecord
     return nil unless spell?
     target_text = EFFECT_TARGETS[effect_target]
     action_text = EFFECT_ACTIONS[effect_action]
-    if ACTIONS_REQUIRE_VALUE.include?(effect_action)
-      "#{target_text}に#{effect_value}の#{action_text}"
+    case effect_action
+    when "draw"     then "カードを#{effect_value}枚引く"
+    when "stun"     then "#{target_text}を#{effect_value}ターン行動不能にする"
+    when "drain"    then "#{target_text}に#{effect_value}のダメージを与え、同じだけ自分のHPを回復する"
+    when "reattack" then "#{target_text}をもう一度攻撃できるようにする"
     else
-      "#{target_text}を#{action_text}"
+      if ACTIONS_REQUIRE_VALUE.include?(effect_action)
+        "#{target_text}に#{effect_value}の#{action_text}"
+      else
+        "#{target_text}を#{action_text}"
+      end
     end
   end
 
@@ -160,10 +194,11 @@ class Card < ApplicationRecord
   end
 
   # 自分・相手プレイヤーが対象なら、ダメージと回復だけ
-  def action_must_suit_player_target
-    return unless PLAYER_TARGETS.include?(effect_target)
-    return if effect_action.blank? || PLAYER_ACTIONS.include?(effect_action)
+  # 効果ごとに決まった対象だけ選べる（例: プレイヤーにはダメージ・回復・吸収・ドローだけ）
+  def action_must_suit_target
+    allowed = ACTION_TARGETS[effect_action]
+    return if allowed.nil? || effect_target.blank? || allowed.include?(effect_target)
 
-    errors.add(:effect_action, :not_for_player)
+    errors.add(:effect_action, :not_for_target)
   end
 end

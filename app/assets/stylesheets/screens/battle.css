@@ -96,6 +96,11 @@
   background: var(--hatch), var(--art-bg); border: 1px solid rgba(201,184,122,.27);
   display: grid; place-items: center; font: 700 32px/1 var(--font-serif); color: var(--gold-light);
 }
+.fcard-stun {
+  position: absolute; left: 3px; bottom: 3px; padding: 1px 5px; border-radius: 2px;
+  background: rgba(15,14,21,.85); border: 1px solid var(--arcane-light); color: var(--arcane-light);
+  font: 700 10px/1.4 var(--font-sans); white-space: nowrap;
+}
 .fcard-footer { position: relative; display: flex; flex-direction: column; gap: 3px; flex: 1; }
 .fcard-name { font: 600 11px var(--font-serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fcard-stats { display: flex; justify-content: space-around; font: 700 12px var(--font-num); }
@@ -237,6 +242,8 @@
   .fcard-stats { font-size: 9px; }
   .fcard-stats .ds-icon { display: none; }
   .fcard-hpnum { font-size: 9px; }
+  .fcard-stun { left: 2px; bottom: 2px; padding: 0 3px; font-size: 9px; }
+  .fcard-stun__head { display: none; }
   .vs-bar { min-height: 44px; padding: 6px 0; }
   .battle-prompt { font-size: 13px; }
 
