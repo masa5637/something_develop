@@ -44,10 +44,20 @@ class Card < ApplicationRecord
   ACTION_COSTS = {
     "destroy"  => 3,
     "damage"   => 1,
-    "heal"     => 1,
-    "atk_up"   => 1,
-    "atk_down" => 1
+    "heal"     => 1
   }.freeze
+
+  # ATK 上昇・下降の効果のマナは数値で決まる: 1〜50 は 0、51〜100 は 1、… 251〜300 は 5
+  ATK_ACTIONS = %w[atk_up atk_down].freeze
+  ATK_COST_STEP = 50
+
+  def self.action_cost(action, value)
+    if ATK_ACTIONS.include?(action)
+      [value.to_i - 1, 0].max / ATK_COST_STEP
+    else
+      ACTION_COSTS.fetch(action, 0)
+    end
+  end
 
   # 数値指定が必要な効果
   ACTIONS_REQUIRE_VALUE = %w[damage heal atk_up atk_down].freeze
@@ -91,7 +101,7 @@ class Card < ApplicationRecord
     if monster?
       MONSTER_COSTS.fetch(tier, 1)
     else
-      TARGET_COSTS.fetch(effect_target, 0) + ACTION_COSTS.fetch(effect_action, 0)
+      TARGET_COSTS.fetch(effect_target, 0) + Card.action_cost(effect_action, effect_value)
     end
   end
 
