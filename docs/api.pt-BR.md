@@ -122,6 +122,8 @@ Devolve as constantes dos models como estão. Leia os números daqui em vez de f
     "effect_actions": { "destroy": "破壊（即死）させる", "damage": "ダメージを与える", "heal": "HPを回復させる", "atk_up": "ATKを上昇させる", "atk_down": "ATKを下降させる" },
     "action_costs": { "destroy": 3, "damage": 1, "heal": 1, "atk_up": 1, "atk_down": 1 },
     "actions_require_value": ["damage", "heal", "atk_up", "atk_down"],
+    "player_targets": ["enemy_player", "self_player"],
+    "player_actions": ["damage", "heal"],
     "single_target_effects": ["enemy_monster", "self_monster"]
   },
   "deck": { "max_cards": 25, "min_monster": 5, "min_spell": 5, "max_tier_300": 2 },
@@ -148,6 +150,7 @@ Só as suas cartas. Carta de outra pessoa → 404.
 | POST | `/api/v1/cards/:id/duplicate` | nenhum | 201 `{ "card": cópia }` (copia a imagem também) | 404, 422 |
 
 - Sem imagem: JSON (`{ "card": { ... } }`). Com imagem: `multipart/form-data` com `card[image]` (mesmo nome de parâmetro da Web).
+- Quando o alvo está em `player_targets`, o efeito só pode ser um de `player_actions` (dano ou cura). Outro valor retorna 422 `validation_failed`.
 - **Parte da imagem a mostrar** (`image_focus`): a imagem original é salva sem mudança; isto diz qual parte mostrar.
   - `x` / `y`: ponto que fica no centro do enquadramento, em % (canto superior esquerdo da imagem = 0, inferior direito = 100; 0 a 100, padrão 50 / 50). Para enviar: `card[image_x]` / `card[image_y]`.
   - `zoom`: ampliação (1 a 3, padrão 1). Para enviar: `card[image_zoom]`.

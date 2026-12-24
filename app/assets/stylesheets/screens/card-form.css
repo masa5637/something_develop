@@ -32,6 +32,10 @@
 .chip-radio input:checked + .ds-chip { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
 .chip-radio--arcane input:checked + .ds-chip { background: var(--arcane); border-color: var(--arcane); color: var(--on-gold); }
 .chip-radio input:focus-visible + .ds-chip { outline: 2px solid var(--gold); outline-offset: 2px; }
+.chip-radio:has(input:disabled) { cursor: not-allowed; }
+.chip-radio input:disabled + .ds-chip { opacity: .35; text-decoration: line-through; }
+.chip-radio:has(input:disabled):hover .ds-chip { color: inherit; border-color: var(--border); }
+#player-action-hint { margin: 0 0 8px; }
 
 /* ATK / DEF */
 .stat-field { margin-bottom: 18px; }

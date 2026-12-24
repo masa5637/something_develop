@@ -8,6 +8,8 @@ ja:
           attributes:
             image:
               inappropriate: に不適切な内容が含まれている可能性があるため使えません。別の画像を選んでください
+            effect_action:
+              not_for_player: は、プレイヤーが対象のときはダメージか回復だけ選べます
     models:
       user: ユーザー
       card: カード

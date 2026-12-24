@@ -16,6 +16,8 @@ module Api
             effect_actions: Card::EFFECT_ACTIONS,
             action_costs: Card::ACTION_COSTS,
             actions_require_value: Card::ACTIONS_REQUIRE_VALUE,
+            player_targets: Card::PLAYER_TARGETS,
+            player_actions: Card::PLAYER_ACTIONS,
             single_target_effects: Game::SINGLE_TARGET_EFFECTS
           },
           deck: {

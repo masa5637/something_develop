@@ -95,7 +95,7 @@
           <div class="chip-row" id="card_effect_target">
             <% Card::EFFECT_TARGETS.each do |k, v| %>
               <label class="chip-radio chip-radio--arcane">
-                <%= f.radio_button :effect_target, k, onchange: "updateCostPreview()" %>
+                <%= f.radio_button :effect_target, k, onchange: "limitActionsForTarget(); updateCostPreview()" %>
                 <span class="ds-chip"><%= v %></span>
               </label>
             <% end %>
@@ -103,6 +103,7 @@
         </div>
         <div class="field form-field">
           <span class="form-label">効果</span>
+          <p class="form-hint" id="player-action-hint" hidden>プレイヤーが対象のときは、ダメージか回復だけ選べます</p>
           <div class="chip-row" id="effect-action-select">
             <% Card::EFFECT_ACTIONS.each_key do |k| %>
               <label class="chip-radio chip-radio--arcane" title="<%= Card::EFFECT_ACTIONS[k] %>">
@@ -176,6 +177,21 @@ var ACTION_COSTS = <%= raw Card::ACTION_COSTS.to_json %>;
 var TARGET_LABELS = <%= raw Card::EFFECT_TARGETS.to_json %>;
 var ACTION_LABELS = <%= raw Card::EFFECT_ACTIONS.to_json %>;
 var MAX_EFFECT_VALUE = <%= Card::MAX_EFFECT_VALUE %>;
+var PLAYER_TARGETS = <%= raw Card::PLAYER_TARGETS.to_json %>;
+var PLAYER_ACTIONS = <%= raw Card::PLAYER_ACTIONS.to_json %>;
+
+// プレイヤー（HP）が対象なら、ダメージと回復以外の効果は選べなくする
+function limitActionsForTarget() {
+  var forPlayer = PLAYER_TARGETS.includes(checkedValue('effect_target'));
+  var changed = false;
+  document.querySelectorAll('input[name="card[effect_action]"]').forEach(function (input) {
+    var off = forPlayer && !PLAYER_ACTIONS.includes(input.value);
+    input.disabled = off;
+    if (off && input.checked) { input.checked = false; changed = true; }
+  });
+  document.getElementById('player-action-hint').hidden = !forPlayer;
+  if (changed) toggleValueField();
+}
 
 function checkedValue(name) {
   var el = document.querySelector('input[name="card[' + name + ']"]:checked');
@@ -383,6 +399,7 @@ document.getElementById('image-focus-reset').addEventListener('click', function 
   if (img && !img.hidden && img.getAttribute('src')) showPreviewImage(img.src);
 })();
 
+limitActionsForTarget();
 syncRanges();
 updateCostPreview();
 </script>
