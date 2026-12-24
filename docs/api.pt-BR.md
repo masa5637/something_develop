@@ -119,13 +119,15 @@ Devolve as constantes dos models como estão. Leia os números daqui em vez de f
     "monster_costs": { "100": 1, "150": 2, "200": 3, "300": 5 },
     "effect_targets": { "enemy_monster": "相手モンスター1体", "enemy_all_monster": "相手モンスター全体", "self_monster": "自分のモンスター1体", "enemy_player": "相手プレイヤー（HP）", "self_player": "自分のプレイヤー（HP）" },
     "target_costs": { "enemy_monster": 1, "enemy_all_monster": 2, "self_monster": 0, "enemy_player": 1, "self_player": 0 },
-    "effect_actions": { "destroy": "破壊（即死）させる", "damage": "ダメージを与える", "heal": "HPを回復させる", "atk_up": "ATKを上昇させる", "atk_down": "ATKを下降させる" },
-    "action_costs": { "destroy": 3 },
-    "value_cost_actions": ["damage", "heal", "atk_up", "atk_down"],
+    "effect_actions": { "destroy": "破壊（即死）させる", "damage": "ダメージを与える", "heal": "HPを回復させる", "atk_up": "ATKを上昇させる", "atk_down": "ATKを下降させる", "drain": "ダメージを与え、同じだけ自分のHPを回復する", "draw": "カードを引く", "reattack": "もう一度攻撃できるようにする", "stun": "行動不能にする" },
+    "action_costs": { "destroy": 3, "reattack": 2 },
+    "value_cost_actions": ["damage", "heal", "atk_up", "atk_down", "drain"],
     "value_cost_step": 50,
-    "actions_require_value": ["damage", "heal", "atk_up", "atk_down"],
-    "player_targets": ["enemy_player", "self_player"],
-    "player_actions": ["damage", "heal"],
+    "actions_require_value": ["damage", "heal", "atk_up", "atk_down", "drain", "draw", "stun"],
+    "action_targets": { "destroy": ["enemy_monster", "enemy_all_monster", "self_monster"], "damage": ["enemy_monster", "enemy_all_monster", "self_monster", "enemy_player", "self_player"], "heal": ["enemy_monster", "enemy_all_monster", "self_monster", "enemy_player", "self_player"], "atk_up": ["enemy_monster", "enemy_all_monster", "self_monster"], "atk_down": ["enemy_monster", "enemy_all_monster", "self_monster"], "drain": ["enemy_monster", "enemy_player"], "draw": ["self_player"], "reattack": ["self_monster"], "stun": ["enemy_monster", "enemy_all_monster"] },
+    "value_cost_extra": { "drain": 1 },
+    "count_actions": ["draw", "stun"],
+    "max_count": 3,
     "single_target_effects": ["enemy_monster", "self_monster"]
   },
   "deck": { "max_cards": 25, "min_monster": 5, "min_spell": 5, "max_tier_300": 2 },
@@ -136,7 +138,7 @@ Devolve as constantes dos models como estão. Leia os números daqui em vez de f
 
 Regras para criar cartas (validações do model):
 - Monstro: `tier` deve ser um de `tiers`; `attack + defense == tier`, ambos inteiros ≥ 0. Custo = `monster_costs[tier]`.
-- Magia: `effect_target` e `effect_action` são obrigatórios. Para efeitos em `actions_require_value`, `effect_value` (1 a `max_effect_value`) também é obrigatório. A **mana** necessária = `target_costs[target] + mana do efeito` (magias são ativadas com mana, não com custo). A mana do efeito, para `value_cost_actions` (dano, cura, subir/baixar ATK), depende do valor: `floor(max(effect_value - 1, 0) / value_cost_step)` (1–50 → 0, 51–100 → 1, … 251–300 → 5); para os outros, `action_costs[action]`. O `cost` no JSON da carta já vem calculado.
+- Magia: `effect_target` e `effect_action` são obrigatórios. Para efeitos em `actions_require_value`, `effect_value` também é obrigatório (1 a `max_count` para `count_actions` — cartas a comprar ou turnos de paralisia —, 1 a `max_effect_value` para os outros). A **mana** necessária = `target_costs[target] + mana do efeito` (magias são ativadas com mana, não com custo). A mana do efeito, para `value_cost_actions` (dano, cura, subir/baixar ATK, dreno), depende do valor: `floor(max(effect_value - 1, 0) / value_cost_step) + value_cost_extra[action]` (1–50 → 0, 51–100 → 1, … 251–300 → 5; dreno +1); para `count_actions` (comprar, paralisar), é igual a `effect_value`; para os outros, `action_costs[action]`. O `cost` no JSON da carta já vem calculado.
 
 ### 3-3. Cartas
 
@@ -152,7 +154,12 @@ Só as suas cartas. Carta de outra pessoa → 404.
 | POST | `/api/v1/cards/:id/duplicate` | nenhum | 201 `{ "card": cópia }` (copia a imagem também) | 404, 422 |
 
 - Sem imagem: JSON (`{ "card": { ... } }`). Com imagem: `multipart/form-data` com `card[image]` (mesmo nome de parâmetro da Web).
-- Quando o alvo está em `player_targets`, o efeito só pode ser um de `player_actions` (dano ou cura). Outro valor retorna 422 `validation_failed`.
+- Os alvos permitidos para cada efeito estão em `action_targets`. Outra combinação retorna 422 `validation_failed`.
+- Como os efeitos funcionam:
+  - `drain` (dreno): causa `effect_value` de dano ao alvo e cura o seu HP no dano causado (num monstro, até o HP restante dele), sem passar do HP inicial.
+  - `draw` (comprar): você compra `effect_value` cartas; se o baralho acabar, compra o que der.
+  - `reattack` (atacar de novo): volta `attacked` para false num monstro seu; ele pode atacar de novo neste turno.
+  - `stun` (paralisar): o monstro do oponente não pode atacar durante `effect_value` turnos do dono. `stunned_turns` no monstro em campo é o que falta; diminui 1 ao fim de cada turno do dono.
 - **Parte da imagem a mostrar** (`image_focus`): a imagem original é salva sem mudança; isto diz qual parte mostrar.
   - `x` / `y`: ponto que fica no centro do enquadramento, em % (canto superior esquerdo da imagem = 0, inferior direito = 100; 0 a 100, padrão 50 / 50). Para enviar: `card[image_x]` / `card[image_y]`.
   - `zoom`: ampliação (1 a 3, padrão 1). Para enviar: `card[image_zoom]`.
@@ -301,7 +308,7 @@ Tudo é visto do ponto de vista de quem está olhando. Os lados internos `player
     ],
     "field": [
       { "index": 0, "card": { "...": "JSON da carta" }, "current_hp": 150, "max_hp": 200,
-        "atk": 140, "base_atk": 120, "def": 80, "attacked": false }
+        "atk": 140, "base_atk": 120, "def": 80, "attacked": false, "stunned_turns": 0 }
     ]
   },
   "opponent": {

@@ -28,6 +28,9 @@
     <% else %>
       <span class="fcard-rune"><%= card_rune(card) %></span>
     <% end %>
+    <% if m[:stunned].to_i.positive? %>
+      <span class="fcard-stun" title="行動不能（あと<%= m[:stunned] %>ターン）"><span class="fcard-stun__head">行動</span>不能 <%= m[:stunned] %></span>
+    <% end %>
   </div>
   <div class="fcard-footer">
     <div class="fcard-name"><%= card.name %></div>

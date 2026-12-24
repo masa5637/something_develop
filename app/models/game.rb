@@ -318,7 +318,7 @@ class Game < ApplicationRecord
     state["#{side}_field"].map.with_index do |f, i|
       card = Card.find(f["card_id"])
       { index: i, card: card, current_hp: f["current_hp"], attacked: f["attacked"],
-        atk: card.attack + f["atk_bonus"].to_i }
+        atk: card.attack + f["atk_bonus"].to_i, stunned: f["stunned"].to_i }
     end
   end
 
@@ -381,7 +381,7 @@ class Game < ApplicationRecord
     return if state["turn_count"] == 1
 
     attacker = state["#{side}_field"][attacker_index]
-    return if attacker.nil? || attacker["attacked"]
+    return if attacker.nil? || attacker["attacked"] || stunned?(attacker)
 
     if state["#{foe_of(side)}_field"].empty?
       attack(side, attacker_index)
@@ -418,7 +418,7 @@ class Game < ApplicationRecord
 
     foe = foe_of(side)
     attacker = state["#{side}_field"][attacker_index]
-    return if attacker.nil? || attacker["attacked"]
+    return if attacker.nil? || attacker["attacked"] || stunned?(attacker)
 
     attacker_card = Card.find(attacker["card_id"])
     power = [attacker_card.attack + attacker["atk_bonus"].to_i, 0].max
@@ -463,6 +463,7 @@ class Game < ApplicationRecord
     state["pending_attacker_index"] = nil
     state["last_event"] = nil
     state["#{side}_field"].each { |f| f["attacked"] = false }
+    wear_off_stun(side)
     state["turn_count"] += 1
     state["turn"] = next_side
 
@@ -561,7 +562,22 @@ class Game < ApplicationRecord
   private
 
   def new_field_entry(card)
-    { "card_id" => card.id, "current_hp" => card.tier, "attacked" => false, "atk_bonus" => 0 }
+    { "card_id" => card.id, "current_hp" => card.tier, "attacked" => false, "atk_bonus" => 0, "stunned" => 0 }
+  end
+
+  # 行動不能（残りターン数が 1 以上）のモンスターは攻撃できない
+  def stunned?(entry)
+    entry["stunned"].to_i.positive?
+  end
+
+  # 持ち主のターンが終わるたびに、行動不能の残りターンを 1 減らす
+  def wear_off_stun(side)
+    state["#{side}_field"].each do |f|
+      next unless stunned?(f)
+
+      f["stunned"] = f["stunned"].to_i - 1
+      add_log("#{Card.find(f["card_id"]).name}は動けるようになった") unless stunned?(f)
+    end
   end
 
   # ターン開始時の処理（コスト+1、ドロー）。ゲーム最初のターンは行わない。
@@ -604,7 +620,7 @@ class Game < ApplicationRecord
       return cpu_phase_end
     end
 
-    index = state["cpu_field"].index { |f| !f["attacked"] }
+    index = state["cpu_field"].index { |f| !f["attacked"] && !stunned?(f) }
     if index.nil?
       state["cpu_phase"] = "end"
       return cpu_phase_end
@@ -642,6 +658,7 @@ class Game < ApplicationRecord
   def cpu_phase_end
     state["cpu_field"].each { |f| f["attacked"] = false }
     state["player_field"].each { |f| f["attacked"] = false }
+    wear_off_stun("cpu")
     state["turn_count"] += 1
     state["turn"] = "player"
     state["cpu_phase"] = nil
@@ -718,9 +735,9 @@ class Game < ApplicationRecord
         apply_to_monster(card, "#{foe}_field", i, value, caster: own)
       end
     when "enemy_player"
-      apply_to_player(card, foe, value)
+      apply_to_player(card, foe, value, caster: own)
     when "self_player"
-      apply_to_player(card, own, value)
+      apply_to_player(card, own, value, caster: own)
     end
   end
 
@@ -734,19 +751,23 @@ class Game < ApplicationRecord
 
     case card.effect_action
     when "destroy"
-      state[field].delete_at(index)
-      add_log("#{target_card.name}は破壊された！")
-      refund_cost(owner, target_card)
-      gain_mana_for_kill(caster) unless owner == caster
+      destroy_by_spell(field, index, target_card, owner, caster)
     when "damage"
       target["current_hp"] -= value
       add_log("#{target_card.name}に#{value}ダメージ！")
-      if target["current_hp"] <= 0
-        state[field].delete_at(index)
-        add_log("#{target_card.name}は破壊された！")
-        refund_cost(owner, target_card)
-        gain_mana_for_kill(caster) unless owner == caster
-      end
+      destroy_by_spell(field, index, target_card, owner, caster) if target["current_hp"] <= 0
+    when "drain"
+      dealt = [value, target["current_hp"]].min
+      target["current_hp"] -= value
+      add_log("#{target_card.name}に#{value}ダメージ！")
+      heal_player(caster, dealt)
+      destroy_by_spell(field, index, target_card, owner, caster) if target["current_hp"] <= 0
+    when "reattack"
+      target["attacked"] = false
+      add_log("#{target_card.name}はもう一度攻撃できるようになった！")
+    when "stun"
+      target["stunned"] = [target["stunned"].to_i, value].max
+      add_log("#{target_card.name}は#{value}ターン行動不能になった！")
     when "heal"
       target["current_hp"] = [target["current_hp"] + value, target_card.tier].min
       add_log("#{target_card.name}のHPが#{value}回復！")
@@ -759,7 +780,7 @@ class Game < ApplicationRecord
     end
   end
 
-  def apply_to_player(card, target_side, value)
+  def apply_to_player(card, target_side, value, caster:)
     hp_key = "#{target_side}_hp"
 
     case card.effect_action
@@ -767,9 +788,32 @@ class Game < ApplicationRecord
       state[hp_key] -= value
       add_log("{a}に#{value}ダメージ！", target_side)
     when "heal"
-      state[hp_key] = [state[hp_key] + value, PLAYER_START_HP].min
-      add_log("{a}のHPが#{value}回復！", target_side)
+      heal_player(target_side, value)
+    when "drain"
+      state[hp_key] -= value
+      add_log("{a}に#{value}ダメージ！", target_side)
+      heal_player(caster, value)
+    when "draw"
+      drawn = value.times.count { draw_card(target_side) }
+      if drawn < value
+        add_log("山札がないため、{a}は#{drawn}枚だけ引いた", target_side)
+      end
     end
+  end
+
+  def heal_player(side, amount)
+    return if amount <= 0
+
+    state["#{side}_hp"] = [state["#{side}_hp"] + amount, PLAYER_START_HP].min
+    add_log("{a}のHPが#{amount}回復！", side)
+  end
+
+  # 魔法でモンスターを倒したとき（コストの返却、倒した側のマナ +1）
+  def destroy_by_spell(field, index, target_card, owner, caster)
+    state[field].delete_at(index)
+    add_log("#{target_card.name}は破壊された！")
+    refund_cost(owner, target_card)
+    gain_mana_for_kill(caster) unless owner == caster
   end
 
   # ---- 勝敗・ドロー ----
@@ -786,13 +830,15 @@ class Game < ApplicationRecord
     save!
   end
 
+  # 山札から1枚引く。引けたら true
   def draw_card(side)
     deck_key = "#{side}_deck"
-    return if state[deck_key].empty?
+    return false if state[deck_key].empty?
 
     drawn_id = state[deck_key].shift
     state["#{side}_hand"] << drawn_id
     card = Card.find(drawn_id)
     add_log("{a}は#{card.name}をドローした", side, hide: "{a}はカードをドローした")
+    true
   end
 end

@@ -18,8 +18,10 @@ module Api
             value_cost_actions: Card::VALUE_COST_ACTIONS,
             value_cost_step: Card::VALUE_COST_STEP,
             actions_require_value: Card::ACTIONS_REQUIRE_VALUE,
-            player_targets: Card::PLAYER_TARGETS,
-            player_actions: Card::PLAYER_ACTIONS,
+            action_targets: Card::ACTION_TARGETS,
+            value_cost_extra: Card::VALUE_COST_EXTRA,
+            count_actions: Card::COUNT_ACTIONS.keys,
+            max_count: Card::MAX_COUNT,
             single_target_effects: Game::SINGLE_TARGET_EFFECTS
           },
           deck: {

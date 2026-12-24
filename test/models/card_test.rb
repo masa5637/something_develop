@@ -32,24 +32,49 @@ class CardTest < ActiveSupport::TestCase
     assert card.errors.key?(:image_zoom)
   end
 
-  test "プレイヤーが対象の魔法はダメージと回復だけ" do
-    card = Card.new(user: users(:one), name: "試し", card_type: "spell", effect_value: 100)
-    %w[enemy_player self_player].each do |target|
-      %w[damage heal].each do |action|
+  test "効果ごとに選べる対象が決まっている" do
+    card = Card.new(user: users(:one), name: "試し", card_type: "spell", effect_value: 1)
+    allowed = {
+      "enemy_player" => %w[damage heal drain],
+      "self_player"  => %w[damage heal draw],
+      "self_monster" => %w[destroy damage heal atk_up atk_down reattack],
+      "enemy_monster" => %w[destroy damage heal atk_up atk_down drain stun],
+      "enemy_all_monster" => %w[destroy damage heal atk_up atk_down stun]
+    }
+    allowed.each do |target, actions|
+      Card::EFFECT_ACTIONS.each_key do |action|
         card.assign_attributes(effect_target: target, effect_action: action)
-        assert card.valid?, "#{target} / #{action}"
-      end
-      %w[destroy atk_up atk_down].each do |action|
-        card.assign_attributes(effect_target: target, effect_action: action)
-        assert_not card.valid?, "#{target} / #{action}"
-        assert_includes card.errors.full_messages, "効果は、プレイヤーが対象のときはダメージか回復だけ選べます"
+        if actions.include?(action)
+          assert card.valid?, "#{target} / #{action}: #{card.errors.full_messages}"
+        else
+          assert_not card.valid?, "#{target} / #{action}"
+          assert_includes card.errors.full_messages, "効果は、選んだ対象には使えません"
+        end
       end
     end
-
-    card.assign_attributes(effect_target: "enemy_monster", effect_action: "destroy")
-    assert card.valid?
   end
 
+  test "ドローの枚数と行動不能のターン数は 1〜3" do
+    card = Card.new(user: users(:one), name: "試し", card_type: "spell", effect_target: "self_player", effect_action: "draw", effect_value: 3)
+    assert card.valid?
+    card.effect_value = 4
+    assert_not card.valid?
+    card.assign_attributes(effect_target: "enemy_monster", effect_action: "stun", effect_value: 0)
+    assert_not card.valid?
+  end
+
+  test "新しい効果のマナと説明文" do
+    {
+      ["self_player", "draw", 2] => [2, "カードを2枚引く"],
+      ["enemy_all_monster", "stun", 3] => [2 + 3, "相手モンスター全体を3ターン行動不能にする"],
+      ["self_monster", "reattack", nil] => [2, "自分のモンスター1体をもう一度攻撃できるようにする"],
+      ["enemy_player", "drain", 120] => [1 + 2 + 1, "相手プレイヤー（HP）に120のダメージを与え、同じだけ自分のHPを回復する"]
+    }.each do |(target, action, value), (mana, text)|
+      card = Card.new(card_type: "spell", effect_target: target, effect_action: action, effect_value: value)
+      assert_equal mana, card.cost, action
+      assert_equal text, card.effect_description
+    end
+  end
   test "数値のある効果のマナは数値で決まる（50 ごとに 1）" do
     { 1 => 0, 50 => 0, 51 => 1, 100 => 1, 101 => 2, 150 => 2, 151 => 3, 200 => 3, 201 => 4, 250 => 4, 251 => 5, 300 => 5 }.each do |value, mana|
       %w[damage heal atk_up atk_down].each do |action|
