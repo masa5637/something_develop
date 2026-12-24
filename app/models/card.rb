@@ -52,6 +52,10 @@ class Card < ApplicationRecord
   # 数値指定が必要な効果
   ACTIONS_REQUIRE_VALUE = %w[damage heal atk_up atk_down].freeze
 
+  # プレイヤー（HP）が対象のときに選べる効果（破壊や ATK の上下はモンスターにしか意味がない）
+  PLAYER_TARGETS = %w[enemy_player self_player].freeze
+  PLAYER_ACTIONS = %w[damage heal].freeze
+
   validates :name, presence: true
   validates :card_type, inclusion: { in: %w[monster spell] }
   validate :image_must_be_appropriate
@@ -71,6 +75,7 @@ class Card < ApplicationRecord
               presence: true,
               numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: MAX_EFFECT_VALUE },
               if: -> { ACTIONS_REQUIRE_VALUE.include?(effect_action) }
+    validate :action_must_suit_player_target
   end
 
   def monster?
@@ -143,5 +148,13 @@ class Card < ApplicationRecord
     if attack + defense != tier
       errors.add(:base, "攻撃力と防御力の合計は#{tier}族と一致させてください（現在: #{attack + defense}）")
     end
+  end
+
+  # 自分・相手プレイヤーが対象なら、ダメージと回復だけ
+  def action_must_suit_player_target
+    return unless PLAYER_TARGETS.include?(effect_target)
+    return if effect_action.blank? || PLAYER_ACTIONS.include?(effect_action)
+
+    errors.add(:effect_action, :not_for_player)
   end
 end

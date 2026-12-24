@@ -121,6 +121,8 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
     "effect_actions": { "destroy": "破壊（即死）させる", "damage": "ダメージを与える", "heal": "HPを回復させる", "atk_up": "ATKを上昇させる", "atk_down": "ATKを下降させる" },
     "action_costs": { "destroy": 3, "damage": 1, "heal": 1, "atk_up": 1, "atk_down": 1 },
     "actions_require_value": ["damage", "heal", "atk_up", "atk_down"],
+    "player_targets": ["enemy_player", "self_player"],
+    "player_actions": ["damage", "heal"],
     "single_target_effects": ["enemy_monster", "self_monster"]
   },
   "deck": { "max_cards": 25, "min_monster": 5, "min_spell": 5, "max_tier_300": 2 },
@@ -147,6 +149,7 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
 | POST | `/api/v1/cards/:id/duplicate` | なし | 201 `{ "card": コピー }`（画像もコピー） | 404, 422 |
 
 - 画像なしなら JSON（`{ "card": { ... } }`）、画像ありなら `multipart/form-data` で `card[image]` を送ります（Web と同じパラメータ名）。
+- `player_targets` が対象のときは、効果は `player_actions`（ダメージ・回復）だけ選べます。それ以外を送ると 422 `validation_failed` です。
 - **画像の映す部分**（`image_focus`）: 元の画像はそのまま保存し、表示のときにどこを映すかを持ちます。
   - `x` / `y`: 枠の中心に合わせたい点。画像の左上を 0、右下を 100 とした %（0〜100、初期値 50 / 50）。送るときは `card[image_x]` / `card[image_y]`。
   - `zoom`: 拡大率（1〜3、初期値 1）。送るときは `card[image_zoom]`。

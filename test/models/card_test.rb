@@ -31,4 +31,22 @@ class CardTest < ActiveSupport::TestCase
     assert card.errors.key?(:image_y)
     assert card.errors.key?(:image_zoom)
   end
+
+  test "プレイヤーが対象の魔法はダメージと回復だけ" do
+    card = Card.new(user: users(:one), name: "試し", card_type: "spell", effect_value: 100)
+    %w[enemy_player self_player].each do |target|
+      %w[damage heal].each do |action|
+        card.assign_attributes(effect_target: target, effect_action: action)
+        assert card.valid?, "#{target} / #{action}"
+      end
+      %w[destroy atk_up atk_down].each do |action|
+        card.assign_attributes(effect_target: target, effect_action: action)
+        assert_not card.valid?, "#{target} / #{action}"
+        assert_includes card.errors.full_messages, "効果は、プレイヤーが対象のときはダメージか回復だけ選べます"
+      end
+    end
+
+    card.assign_attributes(effect_target: "enemy_monster", effect_action: "destroy")
+    assert card.valid?
+  end
 end
