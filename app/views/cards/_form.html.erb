@@ -117,7 +117,7 @@
           <label for="card_effect_value">数値（最大<%= Card::MAX_EFFECT_VALUE %>）</label>
           <div class="stepper">
             <button type="button" class="stepper__btn" onclick="stepValue(-10)" aria-label="10減らす">−</button>
-            <%= f.number_field :effect_value, placeholder: "例: 30", max: Card::MAX_EFFECT_VALUE, class: "stepper__input", oninput: "updatePreview()" %>
+            <%= f.number_field :effect_value, placeholder: "例: 30", max: Card::MAX_EFFECT_VALUE, class: "stepper__input", oninput: "updateCostPreview()" %>
             <button type="button" class="stepper__btn" onclick="stepValue(10)" aria-label="10増やす">＋</button>
           </div>
         </div>
@@ -174,6 +174,16 @@ var actionsRequireValue = <%= raw Card::ACTIONS_REQUIRE_VALUE.to_json %>;
 var MONSTER_COSTS = <%= raw Card::MONSTER_COSTS.to_json %>;
 var TARGET_COSTS = <%= raw Card::TARGET_COSTS.to_json %>;
 var ACTION_COSTS = <%= raw Card::ACTION_COSTS.to_json %>;
+var ATK_ACTIONS = <%= raw Card::ATK_ACTIONS.to_json %>;
+var ATK_COST_STEP = <%= Card::ATK_COST_STEP %>;
+// cards.rb の Card.action_cost と同じ計算
+function actionCost(action) {
+  if (ATK_ACTIONS.includes(action)) {
+    var v = parseInt(document.getElementById('card_effect_value').value) || 0;
+    return Math.floor(Math.max(v - 1, 0) / ATK_COST_STEP);
+  }
+  return ACTION_COSTS[action] || 0;
+}
 var TARGET_LABELS = <%= raw Card::EFFECT_TARGETS.to_json %>;
 var ACTION_LABELS = <%= raw Card::EFFECT_ACTIONS.to_json %>;
 var MAX_EFFECT_VALUE = <%= Card::MAX_EFFECT_VALUE %>;
@@ -237,7 +247,7 @@ function updateCostPreview() {
     cost = MONSTER_COSTS[checkedValue('tier')] || 0;
   } else {
     var t = TARGET_COSTS[checkedValue('effect_target')] || 0;
-    var a = ACTION_COSTS[checkedValue('effect_action')] || 0;
+    var a = actionCost(checkedValue('effect_action'));
     cost = t + a;
     detail = '対象 ' + t + ' ＋ 効果 ' + a;
   }
@@ -272,7 +282,7 @@ function stepValue(delta) {
   var input = document.getElementById('card_effect_value');
   var v = (parseInt(input.value) || 0) + delta;
   input.value = Math.max(0, Math.min(MAX_EFFECT_VALUE, v));
-  updatePreview();
+  updateCostPreview();
 }
 
 // ---- プレビュー ----

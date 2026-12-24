@@ -49,4 +49,17 @@ class CardTest < ActiveSupport::TestCase
     card.assign_attributes(effect_target: "enemy_monster", effect_action: "destroy")
     assert card.valid?
   end
+
+  test "ATK 上昇・下降のマナは数値で決まる（50 ごとに 1）" do
+    { 1 => 0, 50 => 0, 51 => 1, 100 => 1, 101 => 2, 150 => 2, 151 => 3, 200 => 3, 201 => 4, 250 => 4, 251 => 5, 300 => 5 }.each do |value, mana|
+      %w[atk_up atk_down].each do |action|
+        card = Card.new(card_type: "spell", effect_target: "self_monster", effect_action: action, effect_value: value)
+        assert_equal mana, card.cost, "#{action} #{value}"
+      end
+    end
+
+    # 対象のマナは足される。ほかの効果は数値に関係なく今までどおり
+    assert_equal 2 + 5, Card.new(card_type: "spell", effect_target: "enemy_all_monster", effect_action: "atk_down", effect_value: 300).cost
+    assert_equal 1 + 1, Card.new(card_type: "spell", effect_target: "enemy_monster", effect_action: "damage", effect_value: 300).cost
+  end
 end

@@ -119,7 +119,9 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
     "effect_targets": { "enemy_monster": "相手モンスター1体", "enemy_all_monster": "相手モンスター全体", "self_monster": "自分のモンスター1体", "enemy_player": "相手プレイヤー（HP）", "self_player": "自分のプレイヤー（HP）" },
     "target_costs": { "enemy_monster": 1, "enemy_all_monster": 2, "self_monster": 0, "enemy_player": 1, "self_player": 0 },
     "effect_actions": { "destroy": "破壊（即死）させる", "damage": "ダメージを与える", "heal": "HPを回復させる", "atk_up": "ATKを上昇させる", "atk_down": "ATKを下降させる" },
-    "action_costs": { "destroy": 3, "damage": 1, "heal": 1, "atk_up": 1, "atk_down": 1 },
+    "action_costs": { "destroy": 3, "damage": 1, "heal": 1 },
+    "atk_actions": ["atk_up", "atk_down"],
+    "atk_cost_step": 50,
     "actions_require_value": ["damage", "heal", "atk_up", "atk_down"],
     "player_targets": ["enemy_player", "self_player"],
     "player_actions": ["damage", "heal"],
@@ -133,7 +135,7 @@ iOS ネイティブアプリ（SwiftUI）用の JSON API です。Web 版のル�
 
 カードの作り方のルール（モデルのバリデーション）:
 - モンスター: `tier` は `tiers` のどれか。`attack + defense == tier`、どちらも 0 以上の整数。コストは `monster_costs[tier]`。
-- 魔法: `effect_target` と `effect_action` が必須。`actions_require_value` に入っている効果は `effect_value`（1〜`max_effect_value`）も必須。必要な**マナ**は `target_costs[target] + action_costs[action]`（魔法はコストではなくマナで発動する）。
+- 魔法: `effect_target` と `effect_action` が必須。`actions_require_value` に入っている効果は `effect_value`（1〜`max_effect_value`）も必須。必要な**マナ**は `target_costs[target] + 効果のマナ`（魔法はコストではなくマナで発動する）。効果のマナは、`atk_actions`（ATK上昇・下降）なら数値で決まり `floor(max(effect_value - 1, 0) / atk_cost_step)`（1〜50 は 0、51〜100 は 1、… 251〜300 は 5）、それ以外は `action_costs[action]`。カードの JSON の `cost` はこの計算済みの値。
 
 ### 3-3. カード
 

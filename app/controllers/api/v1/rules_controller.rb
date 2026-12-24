@@ -15,6 +15,8 @@ module Api
             target_costs: Card::TARGET_COSTS,
             effect_actions: Card::EFFECT_ACTIONS,
             action_costs: Card::ACTION_COSTS,
+            atk_actions: Card::ATK_ACTIONS,
+            atk_cost_step: Card::ATK_COST_STEP,
             actions_require_value: Card::ACTIONS_REQUIRE_VALUE,
             player_targets: Card::PLAYER_TARGETS,
             player_actions: Card::PLAYER_ACTIONS,
